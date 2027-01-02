@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/hosting/v1/wordpress.proto.
  */
 export const file_innkeeper_hosting_v1_wordpress: GenFile = /*@__PURE__*/
-  fileDesc("CiRpbm5rZWVwZXIvaG9zdGluZy92MS93b3JkcHJlc3MucHJvdG8SFGlubmtlZXBlci5ob3N0aW5nLnYxIj4KFFJlYWRXb3JkUHJlc3NSZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAISDwoHcmVmcmVzaBgCIAEoCCJeChVSZWFkV29yZFByZXNzUmVzcG9uc2USMgoJd29yZHByZXNzGAEgASgLMh8uaW5ua2VlcGVyLmhvc3RpbmcudjEuV29yZFByZXNzEhEKCXByZXBhcmluZxgCIAEoCCLjAgoJV29yZFByZXNzEg8KB3ZlcnNpb24YASABKAkSEwoLbmV3X3ZlcnNpb24YAiABKAkSDAoEaG9tZRgDIAEoCRI5CgdwbHVnaW5zGAQgAygLMiguaW5ua2VlcGVyLmhvc3RpbmcudjEuV29yZFByZXNzRXh0ZW5zaW9uEjgKBnRoZW1lcxgFIAMoCzIoLmlubmtlZXBlci5ob3N0aW5nLnYxLldvcmRQcmVzc0V4dGVuc2lvbhIUCgx0cmFuc2xhdGlvbnMYBiABKAgSRAoOYWRtaW5pc3RyYXRvcnMYByADKAsyLC5pbm5rZWVwZXIuaG9zdGluZy52MS5Xb3JkUHJlc3NBZG1pbmlzdHJhdG9yEg0KBWVycm9yGAggASgJEg8KB21vdmVfdG8YCSABKAkSMQoEaGVsZBgKIAEoCzIjLmlubmtlZXBlci5ob3N0aW5nLnYxLldvcmRQcmVzc0hlbGQiTwoNV29yZFByZXNzSGVsZBIYChBwYXltZW50c19pbl90ZXN0GAEgAygJEhUKDXBheW1lbnRzX2hlbGQYAiADKAkSDQoFbWFpbHMYAyABKA0iZwoSV29yZFByZXNzRXh0ZW5zaW9uEgwKBG5hbWUYASABKAkSDQoFdGl0bGUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRITCgtuZXdfdmVyc2lvbhgEIAEoCRIOCgZhY3RpdmUYBSABKAgiPQoWV29yZFByZXNzQWRtaW5pc3RyYXRvchINCgVsb2dpbhgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkiQAoYU2lnbkluVG9Xb3JkUHJlc3NSZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAISDQoFbG9naW4YAiABKAkijAEKGVNpZ25JblRvV29yZFByZXNzUmVzcG9uc2USCwoDdXJsGAEgASgJEg4KBnRpY2tldBgCIAEoCRIuCgpleHBpcmVzX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghvcGVuX3VybBgEIAEoCRIQCghvcGVuX2tleRgFIAEoCSJ0ChZVcGRhdGVXb3JkUHJlc3NSZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAISDAoEY29yZRgCIAEoCBIPCgdwbHVnaW5zGAMgAygJEg4KBnRoZW1lcxgEIAMoCRIUCgx0cmFuc2xhdGlvbnMYBSABKAgiGQoXVXBkYXRlV29yZFByZXNzUmVzcG9uc2UiMwoaVW5kb1dvcmRQcmVzc1VwZGF0ZVJlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAiIdChtVbmRvV29yZFByZXNzVXBkYXRlUmVzcG9uc2UiOQoUTW92ZVdvcmRQcmVzc1JlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAhIKCgJ0bxgCIAEoCSIXChVNb3ZlV29yZFByZXNzUmVzcG9uc2UiOwoUQ29weVdvcmRQcmVzc1JlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAhIMCgRuYW1lGAIgASgJIkEKFUNvcHlXb3JkUHJlc3NSZXNwb25zZRIoCgRzaXRlGAEgASgLMhouaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZSItChRMaXN0SGVsZE1haWxzUmVxdWVzdBIVCgdzaXRlX2lkGAEgASgJQgSY9BgCIkYKFUxpc3RIZWxkTWFpbHNSZXNwb25zZRItCgVtYWlscxgBIAMoCzIeLmlubmtlZXBlci5ob3N0aW5nLnYxLkhlbGRNYWlsIkMKE1JlYWRIZWxkTWFpbFJlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAhIVCgdtYWlsX2lkGAIgASgJQgSY9BgKIkQKFFJlYWRIZWxkTWFpbFJlc3BvbnNlEiwKBG1haWwYASABKAsyHi5pbm5rZWVwZXIuaG9zdGluZy52MS5IZWxkTWFpbCKRAQoISGVsZE1haWwSCgoCaWQYASABKAkSKwoHaGVsZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEZnJvbRgDIAEoCRIKCgJ0bxgEIAMoCRIPCgdzdWJqZWN0GAUgASgJEgwKBHRleHQYBiABKAkSEwoLYXR0YWNobWVudHMYByADKAkiMAoXUmVhZFdvcmRQcmVzc0pvYlJlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAiJ9ChhSZWFkV29yZFByZXNzSm9iUmVzcG9uc2USLwoDam9iGAEgASgLMiIuaW5ua2VlcGVyLmhvc3RpbmcudjEuV29yZFByZXNzSm9iEjAKDGNvcHlfbWFkZV9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAi+gEKDFdvcmRQcmVzc0pvYhI0CgRraW5kGAEgASgOMiYuaW5ua2VlcGVyLmhvc3RpbmcudjEuV29yZFByZXNzSm9iS2luZBI2CgVzdGF0ZRgCIAEoDjInLmlubmtlZXBlci5ob3N0aW5nLnYxLldvcmRQcmVzc0pvYlN0YXRlEi4KCnN0YXJ0ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCGVuZGVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgVsaW5lcxgFIAMoCRIPCgdtZXNzYWdlGAYgASgJKpMBChBXb3JkUHJlc3NKb2JLaW5kEiMKH1dPUkRfUFJFU1NfSk9CX0tJTkRfVU5TUEVDSUZJRUQQABIeChpXT1JEX1BSRVNTX0pPQl9LSU5EX1VQREFURRABEhwKGFdPUkRfUFJFU1NfSk9CX0tJTkRfVU5ETxACEhwKGFdPUkRfUFJFU1NfSk9CX0tJTkRfTU9WRRADKsMBChFXb3JkUHJlc3NKb2JTdGF0ZRIkCiBXT1JEX1BSRVNTX0pPQl9TVEFURV9VTlNQRUNJRklFRBAAEiAKHFdPUkRfUFJFU1NfSk9CX1NUQVRFX1JVTk5JTkcQARIiCh5XT1JEX1BSRVNTX0pPQl9TVEFURV9TVUNDRUVERUQQAhIfChtXT1JEX1BSRVNTX0pPQl9TVEFURV9GQUlMRUQQAxIhCh1XT1JEX1BSRVNTX0pPQl9TVEFURV9QVVRfQkFDSxAEMuYKChBXb3JkUHJlc3NTZXJ2aWNlEqQBCg1SZWFkV29yZFByZXNzEiouaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVhZFdvcmRQcmVzc1JlcXVlc3QaKy5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWFkV29yZFByZXNzUmVzcG9uc2UiOpACAdLzGAxob3N0aW5nLnJlYWTq8xgjCgVzaXRlcxIaL3NpdGVzL3tzaXRlX2lkfS93b3JkcHJlc3MSiAEKEVNpZ25JblRvV29yZFByZXNzEi4uaW5ua2VlcGVyLmhvc3RpbmcudjEuU2lnbkluVG9Xb3JkUHJlc3NSZXF1ZXN0Gi8uaW5ua2VlcGVyLmhvc3RpbmcudjEuU2lnbkluVG9Xb3JkUHJlc3NSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlErABCg9VcGRhdGVXb3JkUHJlc3MSLC5pbm5rZWVwZXIuaG9zdGluZy52MS5VcGRhdGVXb3JkUHJlc3NSZXF1ZXN0Gi0uaW5ua2VlcGVyLmhvc3RpbmcudjEuVXBkYXRlV29yZFByZXNzUmVzcG9uc2UiQNLzGA5ob3N0aW5nLm1hbmFnZerzGCoKBXNpdGVzGiEvc2l0ZXMve3NpdGVfaWR9L3dvcmRwcmVzcy91cGRhdGUSjgEKE1VuZG9Xb3JkUHJlc3NVcGRhdGUSMC5pbm5rZWVwZXIuaG9zdGluZy52MS5VbmRvV29yZFByZXNzVXBkYXRlUmVxdWVzdBoxLmlubmtlZXBlci5ob3N0aW5nLnYxLlVuZG9Xb3JkUHJlc3NVcGRhdGVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEnwKDU1vdmVXb3JkUHJlc3MSKi5pbm5rZWVwZXIuaG9zdGluZy52MS5Nb3ZlV29yZFByZXNzUmVxdWVzdBorLmlubmtlZXBlci5ob3N0aW5nLnYxLk1vdmVXb3JkUHJlc3NSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEqoBCg1Db3B5V29yZFByZXNzEiouaW5ua2VlcGVyLmhvc3RpbmcudjEuQ29weVdvcmRQcmVzc1JlcXVlc3QaKy5pbm5rZWVwZXIuaG9zdGluZy52MS5Db3B5V29yZFByZXNzUmVzcG9uc2UiQNLzGA5ob3N0aW5nLm1hbmFnZerzGCoKBXNpdGVzGiEvc2l0ZXMve3NpdGVfaWR9L3dvcmRwcmVzcy9jb3BpZXMSfwoNTGlzdEhlbGRNYWlscxIqLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3RIZWxkTWFpbHNSZXF1ZXN0GisuaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdEhlbGRNYWlsc1Jlc3BvbnNlIhWQAgHS8xgOaG9zdGluZy5tYW5hZ2USfAoMUmVhZEhlbGRNYWlsEikuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVhZEhlbGRNYWlsUmVxdWVzdBoqLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlYWRIZWxkTWFpbFJlc3BvbnNlIhWQAgHS8xgOaG9zdGluZy5tYW5hZ2USsQEKEFJlYWRXb3JkUHJlc3NKb2ISLS5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWFkV29yZFByZXNzSm9iUmVxdWVzdBouLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlYWRXb3JkUHJlc3NKb2JSZXNwb25zZSI+kAIB0vMYDGhvc3RpbmcucmVhZOrzGCcKBXNpdGVzEh4vc2l0ZXMve3NpdGVfaWR9L3dvcmRwcmVzcy9qb2JC5QEKGGNvbS5pbm5rZWVwZXIuaG9zdGluZy52MUIOV29yZHByZXNzUHJvdG9QAVpHZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvaG9zdGluZy92MTtob3N0aW5ndjGiAgNJSFiqAhRJbm5rZWVwZXIuSG9zdGluZy5WMcoCFElubmtlZXBlclxIb3N0aW5nXFYx4gIgSW5ua2VlcGVyXEhvc3RpbmdcVjFcR1BCTWV0YWRhdGHqAhZJbm5rZWVwZXI6Okhvc3Rpbmc6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_hosting_v1_sites, file_innkeeper_options_v1_options]);
+  fileDesc("CiRpbm5rZWVwZXIvaG9zdGluZy92MS93b3JkcHJlc3MucHJvdG8SFGlubmtlZXBlci5ob3N0aW5nLnYxIj4KFFJlYWRXb3JkUHJlc3NSZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAISDwoHcmVmcmVzaBgCIAEoCCJeChVSZWFkV29yZFByZXNzUmVzcG9uc2USMgoJd29yZHByZXNzGAEgASgLMh8uaW5ua2VlcGVyLmhvc3RpbmcudjEuV29yZFByZXNzEhEKCXByZXBhcmluZxgCIAEoCCLjAgoJV29yZFByZXNzEg8KB3ZlcnNpb24YASABKAkSEwoLbmV3X3ZlcnNpb24YAiABKAkSDAoEaG9tZRgDIAEoCRI5CgdwbHVnaW5zGAQgAygLMiguaW5ua2VlcGVyLmhvc3RpbmcudjEuV29yZFByZXNzRXh0ZW5zaW9uEjgKBnRoZW1lcxgFIAMoCzIoLmlubmtlZXBlci5ob3N0aW5nLnYxLldvcmRQcmVzc0V4dGVuc2lvbhIUCgx0cmFuc2xhdGlvbnMYBiABKAgSRAoOYWRtaW5pc3RyYXRvcnMYByADKAsyLC5pbm5rZWVwZXIuaG9zdGluZy52MS5Xb3JkUHJlc3NBZG1pbmlzdHJhdG9yEg0KBWVycm9yGAggASgJEg8KB21vdmVfdG8YCSABKAkSMQoEaGVsZBgKIAEoCzIjLmlubmtlZXBlci5ob3N0aW5nLnYxLldvcmRQcmVzc0hlbGQiTwoNV29yZFByZXNzSGVsZBIYChBwYXltZW50c19pbl90ZXN0GAEgAygJEhUKDXBheW1lbnRzX2hlbGQYAiADKAkSDQoFbWFpbHMYAyABKA0iZwoSV29yZFByZXNzRXh0ZW5zaW9uEgwKBG5hbWUYASABKAkSDQoFdGl0bGUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRITCgtuZXdfdmVyc2lvbhgEIAEoCRIOCgZhY3RpdmUYBSABKAgiPQoWV29yZFByZXNzQWRtaW5pc3RyYXRvchINCgVsb2dpbhgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkiQAoYU2lnbkluVG9Xb3JkUHJlc3NSZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAISDQoFbG9naW4YAiABKAkijAEKGVNpZ25JblRvV29yZFByZXNzUmVzcG9uc2USCwoDdXJsGAEgASgJEg4KBnRpY2tldBgCIAEoCRIuCgpleHBpcmVzX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghvcGVuX3VybBgEIAEoCRIQCghvcGVuX2tleRgFIAEoCSJ0ChZVcGRhdGVXb3JkUHJlc3NSZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAISDAoEY29yZRgCIAEoCBIPCgdwbHVnaW5zGAMgAygJEg4KBnRoZW1lcxgEIAMoCRIUCgx0cmFuc2xhdGlvbnMYBSABKAgiGQoXVXBkYXRlV29yZFByZXNzUmVzcG9uc2UiMwoaVW5kb1dvcmRQcmVzc1VwZGF0ZVJlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAiIdChtVbmRvV29yZFByZXNzVXBkYXRlUmVzcG9uc2UiOQoUTW92ZVdvcmRQcmVzc1JlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAhIKCgJ0bxgCIAEoCSIXChVNb3ZlV29yZFByZXNzUmVzcG9uc2UiOwoUQ29weVdvcmRQcmVzc1JlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAhIMCgRuYW1lGAIgASgJIkEKFUNvcHlXb3JkUHJlc3NSZXNwb25zZRIoCgRzaXRlGAEgASgLMhouaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZSI0ChtDb21wYXJlV29yZFByZXNzQ29weVJlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAiKqAQocQ29tcGFyZVdvcmRQcmVzc0NvcHlSZXNwb25zZRI2CgdjaGFuZ2VzGAEgAygLMiUuaW5ua2VlcGVyLmhvc3RpbmcudjEuV29yZFByZXNzQ2hhbmdlEgwKBG1vcmUYAiABKA0SMwoFc2luY2UYAyABKAsyJC5pbm5rZWVwZXIuaG9zdGluZy52MS5Xb3JkUHJlc3NTaW5jZRIPCgdza2lwcGVkGAQgAygJIlEKDldvcmRQcmVzc1NpbmNlEg4KBm9yZGVycxgBIAEoDRIQCghjb21tZW50cxgCIAEoDRIOCgZwZW9wbGUYAyABKA0SDQoFcG9zdHMYBCABKA0iswIKD1dvcmRQcmVzc0NoYW5nZRIKCgJpZBgBIAEoCRI3CgRraW5kGAIgASgOMikuaW5ua2VlcGVyLmhvc3RpbmcudjEuV29yZFByZXNzQ2hhbmdlS2luZBINCgV0aXRsZRgDIAEoCRIMCgR0eXBlGAQgASgJEjkKBXN0YXRlGAUgASgOMiouaW5ua2VlcGVyLmhvc3RpbmcudjEuV29yZFByZXNzQ2hhbmdlU3RhdGUSFAoMZnJvbV92ZXJzaW9uGAYgASgJEhIKCnRvX3ZlcnNpb24YByABKAkSDQoFY291bnQYCCABKA0SFAoMbGl2ZV9jaGFuZ2VkGAkgASgIEhEKCXR1cm5lZF9vbhgKIAEoCBISCgp0dXJuZWRfb2ZmGAsgASgIEg0KBW5hbWVzGAwgAygJImkKGUJyaW5nV29yZFByZXNzQ29weVJlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAhIYCgpjaGFuZ2VfaWRzGAIgAygJQgSY9BgKEhsKDW92ZXJ3cml0ZV9pZHMYAyADKAlCBJj0GAoiHAoaQnJpbmdXb3JkUHJlc3NDb3B5UmVzcG9uc2UiLQoUTGlzdEhlbGRNYWlsc1JlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAiJGChVMaXN0SGVsZE1haWxzUmVzcG9uc2USLQoFbWFpbHMYASADKAsyHi5pbm5rZWVwZXIuaG9zdGluZy52MS5IZWxkTWFpbCJDChNSZWFkSGVsZE1haWxSZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAISFQoHbWFpbF9pZBgCIAEoCUIEmPQYCiJEChRSZWFkSGVsZE1haWxSZXNwb25zZRIsCgRtYWlsGAEgASgLMh4uaW5ua2VlcGVyLmhvc3RpbmcudjEuSGVsZE1haWwikQEKCEhlbGRNYWlsEgoKAmlkGAEgASgJEisKB2hlbGRfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBGZyb20YAyABKAkSCgoCdG8YBCADKAkSDwoHc3ViamVjdBgFIAEoCRIMCgR0ZXh0GAYgASgJEhMKC2F0dGFjaG1lbnRzGAcgAygJIjAKF1JlYWRXb3JkUHJlc3NKb2JSZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAIifQoYUmVhZFdvcmRQcmVzc0pvYlJlc3BvbnNlEi8KA2pvYhgBIAEoCzIiLmlubmtlZXBlci5ob3N0aW5nLnYxLldvcmRQcmVzc0pvYhIwCgxjb3B5X21hZGVfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIvoBCgxXb3JkUHJlc3NKb2ISNAoEa2luZBgBIAEoDjImLmlubmtlZXBlci5ob3N0aW5nLnYxLldvcmRQcmVzc0pvYktpbmQSNgoFc3RhdGUYAiABKA4yJy5pbm5rZWVwZXIuaG9zdGluZy52MS5Xb3JkUHJlc3NKb2JTdGF0ZRIuCgpzdGFydGVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghlbmRlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFbGluZXMYBSADKAkSDwoHbWVzc2FnZRgGIAEoCSq+AwoTV29yZFByZXNzQ2hhbmdlS2luZBImCiJXT1JEX1BSRVNTX0NIQU5HRV9LSU5EX1VOU1BFQ0lGSUVEEAASHwobV09SRF9QUkVTU19DSEFOR0VfS0lORF9DT1JFEAESIQodV09SRF9QUkVTU19DSEFOR0VfS0lORF9QTFVHSU4QAhIgChxXT1JEX1BSRVNTX0NIQU5HRV9LSU5EX1RIRU1FEAMSJwojV09SRF9QUkVTU19DSEFOR0VfS0lORF9UUkFOU0xBVElPTlMQBBIjCh9XT1JEX1BSRVNTX0NIQU5HRV9LSU5EX1BJQ1RVUkVTEAUSIAocV09SRF9QUkVTU19DSEFOR0VfS0lORF9GSUxFUxAGEh8KG1dPUkRfUFJFU1NfQ0hBTkdFX0tJTkRfTE9PSxAHEh8KG1dPUkRfUFJFU1NfQ0hBTkdFX0tJTkRfUE9TVBAIEiAKHFdPUkRfUFJFU1NfQ0hBTkdFX0tJTkRfVEVSTVMQCRIjCh9XT1JEX1BSRVNTX0NIQU5HRV9LSU5EX1NFVFRJTkdTEAoSIAocV09SRF9QUkVTU19DSEFOR0VfS0lORF9UQUJMRRALKqwBChRXb3JkUHJlc3NDaGFuZ2VTdGF0ZRInCiNXT1JEX1BSRVNTX0NIQU5HRV9TVEFURV9VTlNQRUNJRklFRBAAEiEKHVdPUkRfUFJFU1NfQ0hBTkdFX1NUQVRFX0FEREVEEAESIwofV09SRF9QUkVTU19DSEFOR0VfU1RBVEVfQ0hBTkdFRBACEiMKH1dPUkRfUFJFU1NfQ0hBTkdFX1NUQVRFX1JFTU9WRUQQAyqyAQoQV29yZFByZXNzSm9iS2luZBIjCh9XT1JEX1BSRVNTX0pPQl9LSU5EX1VOU1BFQ0lGSUVEEAASHgoaV09SRF9QUkVTU19KT0JfS0lORF9VUERBVEUQARIcChhXT1JEX1BSRVNTX0pPQl9LSU5EX1VORE8QAhIcChhXT1JEX1BSRVNTX0pPQl9LSU5EX01PVkUQAxIdChlXT1JEX1BSRVNTX0pPQl9LSU5EX0JSSU5HEAQqwwEKEVdvcmRQcmVzc0pvYlN0YXRlEiQKIFdPUkRfUFJFU1NfSk9CX1NUQVRFX1VOU1BFQ0lGSUVEEAASIAocV09SRF9QUkVTU19KT0JfU1RBVEVfUlVOTklORxABEiIKHldPUkRfUFJFU1NfSk9CX1NUQVRFX1NVQ0NFRURFRBACEh8KG1dPUkRfUFJFU1NfSk9CX1NUQVRFX0ZBSUxFRBADEiEKHVdPUkRfUFJFU1NfSk9CX1NUQVRFX1BVVF9CQUNLEAQyiQ0KEFdvcmRQcmVzc1NlcnZpY2USpAEKDVJlYWRXb3JkUHJlc3MSKi5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWFkV29yZFByZXNzUmVxdWVzdBorLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlYWRXb3JkUHJlc3NSZXNwb25zZSI6kAIB0vMYDGhvc3RpbmcucmVhZOrzGCMKBXNpdGVzEhovc2l0ZXMve3NpdGVfaWR9L3dvcmRwcmVzcxKIAQoRU2lnbkluVG9Xb3JkUHJlc3MSLi5pbm5rZWVwZXIuaG9zdGluZy52MS5TaWduSW5Ub1dvcmRQcmVzc1JlcXVlc3QaLy5pbm5rZWVwZXIuaG9zdGluZy52MS5TaWduSW5Ub1dvcmRQcmVzc1Jlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USsAEKD1VwZGF0ZVdvcmRQcmVzcxIsLmlubmtlZXBlci5ob3N0aW5nLnYxLlVwZGF0ZVdvcmRQcmVzc1JlcXVlc3QaLS5pbm5rZWVwZXIuaG9zdGluZy52MS5VcGRhdGVXb3JkUHJlc3NSZXNwb25zZSJA0vMYDmhvc3RpbmcubWFuYWdl6vMYKgoFc2l0ZXMaIS9zaXRlcy97c2l0ZV9pZH0vd29yZHByZXNzL3VwZGF0ZRKOAQoTVW5kb1dvcmRQcmVzc1VwZGF0ZRIwLmlubmtlZXBlci5ob3N0aW5nLnYxLlVuZG9Xb3JkUHJlc3NVcGRhdGVSZXF1ZXN0GjEuaW5ua2VlcGVyLmhvc3RpbmcudjEuVW5kb1dvcmRQcmVzc1VwZGF0ZVJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USfAoNTW92ZVdvcmRQcmVzcxIqLmlubmtlZXBlci5ob3N0aW5nLnYxLk1vdmVXb3JkUHJlc3NSZXF1ZXN0GisuaW5ua2VlcGVyLmhvc3RpbmcudjEuTW92ZVdvcmRQcmVzc1Jlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USqgEKDUNvcHlXb3JkUHJlc3MSKi5pbm5rZWVwZXIuaG9zdGluZy52MS5Db3B5V29yZFByZXNzUmVxdWVzdBorLmlubmtlZXBlci5ob3N0aW5nLnYxLkNvcHlXb3JkUHJlc3NSZXNwb25zZSJA0vMYDmhvc3RpbmcubWFuYWdl6vMYKgoFc2l0ZXMaIS9zaXRlcy97c2l0ZV9pZH0vd29yZHByZXNzL2NvcGllcxJ/Cg1MaXN0SGVsZE1haWxzEiouaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdEhlbGRNYWlsc1JlcXVlc3QaKy5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0SGVsZE1haWxzUmVzcG9uc2UiFZACAdLzGA5ob3N0aW5nLm1hbmFnZRJ8CgxSZWFkSGVsZE1haWwSKS5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWFkSGVsZE1haWxSZXF1ZXN0GiouaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVhZEhlbGRNYWlsUmVzcG9uc2UiFZACAdLzGA5ob3N0aW5nLm1hbmFnZRKSAQoUQ29tcGFyZVdvcmRQcmVzc0NvcHkSMS5pbm5rZWVwZXIuaG9zdGluZy52MS5Db21wYXJlV29yZFByZXNzQ29weVJlcXVlc3QaMi5pbm5rZWVwZXIuaG9zdGluZy52MS5Db21wYXJlV29yZFByZXNzQ29weVJlc3BvbnNlIhOQAgHS8xgMaG9zdGluZy5yZWFkEosBChJCcmluZ1dvcmRQcmVzc0NvcHkSLy5pbm5rZWVwZXIuaG9zdGluZy52MS5CcmluZ1dvcmRQcmVzc0NvcHlSZXF1ZXN0GjAuaW5ua2VlcGVyLmhvc3RpbmcudjEuQnJpbmdXb3JkUHJlc3NDb3B5UmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKxAQoQUmVhZFdvcmRQcmVzc0pvYhItLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlYWRXb3JkUHJlc3NKb2JSZXF1ZXN0Gi4uaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVhZFdvcmRQcmVzc0pvYlJlc3BvbnNlIj6QAgHS8xgMaG9zdGluZy5yZWFk6vMYJwoFc2l0ZXMSHi9zaXRlcy97c2l0ZV9pZH0vd29yZHByZXNzL2pvYkLlAQoYY29tLmlubmtlZXBlci5ob3N0aW5nLnYxQg5Xb3JkcHJlc3NQcm90b1ABWkdnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9ob3N0aW5nL3YxO2hvc3Rpbmd2MaICA0lIWKoCFElubmtlZXBlci5Ib3N0aW5nLlYxygIUSW5ua2VlcGVyXEhvc3RpbmdcVjHiAiBJbm5rZWVwZXJcSG9zdGluZ1xWMVxHUEJNZXRhZGF0YeoCFklubmtlZXBlcjo6SG9zdGluZzo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_hosting_v1_sites, file_innkeeper_options_v1_options]);
 
 /**
  * @generated from message innkeeper.hosting.v1.ReadWordPressRequest
@@ -482,6 +482,239 @@ export const CopyWordPressResponseSchema: GenMessage<CopyWordPressResponse> = /*
   messageDesc(file_innkeeper_hosting_v1_wordpress, 15);
 
 /**
+ * @generated from message innkeeper.hosting.v1.CompareWordPressCopyRequest
+ */
+export type CompareWordPressCopyRequest = Message<"innkeeper.hosting.v1.CompareWordPressCopyRequest"> & {
+  /**
+   * The copy.
+   *
+   * @generated from field: string site_id = 1;
+   */
+  siteId: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.CompareWordPressCopyRequest.
+ * Use `create(CompareWordPressCopyRequestSchema)` to create a new message.
+ */
+export const CompareWordPressCopyRequestSchema: GenMessage<CompareWordPressCopyRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 16);
+
+/**
+ * @generated from message innkeeper.hosting.v1.CompareWordPressCopyResponse
+ */
+export type CompareWordPressCopyResponse = Message<"innkeeper.hosting.v1.CompareWordPressCopyResponse"> & {
+  /**
+   * @generated from field: repeated innkeeper.hosting.v1.WordPressChange changes = 1;
+   */
+  changes: WordPressChange[];
+
+  /**
+   * How many more there are than are told here.
+   *
+   * @generated from field: uint32 more = 2;
+   */
+  more: number;
+
+  /**
+   * @generated from field: innkeeper.hosting.v1.WordPressSince since = 3;
+   */
+  since?: WordPressSince | undefined;
+
+  /**
+   * Tables of plugins that cannot be compared any more, as an update has changed
+   * their form.
+   *
+   * @generated from field: repeated string skipped = 4;
+   */
+  skipped: string[];
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.CompareWordPressCopyResponse.
+ * Use `create(CompareWordPressCopyResponseSchema)` to create a new message.
+ */
+export const CompareWordPressCopyResponseSchema: GenMessage<CompareWordPressCopyResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 17);
+
+/**
+ * WordPressSince is what the live site has got since a copy of it was made. All
+ * of it stays when something is brought.
+ *
+ * @generated from message innkeeper.hosting.v1.WordPressSince
+ */
+export type WordPressSince = Message<"innkeeper.hosting.v1.WordPressSince"> & {
+  /**
+   * @generated from field: uint32 orders = 1;
+   */
+  orders: number;
+
+  /**
+   * @generated from field: uint32 comments = 2;
+   */
+  comments: number;
+
+  /**
+   * @generated from field: uint32 people = 3;
+   */
+  people: number;
+
+  /**
+   * Pages, posts and products that were written or changed.
+   *
+   * @generated from field: uint32 posts = 4;
+   */
+  posts: number;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.WordPressSince.
+ * Use `create(WordPressSinceSchema)` to create a new message.
+ */
+export const WordPressSinceSchema: GenMessage<WordPressSince> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 18);
+
+/**
+ * WordPressChange is something that was changed in a copy. Its texts come from the
+ * site's own code and its content: show them as text, and trust none.
+ *
+ * @generated from message innkeeper.hosting.v1.WordPressChange
+ */
+export type WordPressChange = Message<"innkeeper.hosting.v1.WordPressChange"> & {
+  /**
+   * What BringWordPressCopy knows it by.
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: innkeeper.hosting.v1.WordPressChangeKind kind = 2;
+   */
+  kind: WordPressChangeKind;
+
+  /**
+   * What people call it; of files and tables, their names. Empty for what is
+   * there only once, such as the pictures.
+   *
+   * @generated from field: string title = 3;
+   */
+  title: string;
+
+  /**
+   * Of a post, its type, such as "page" or "product".
+   *
+   * @generated from field: string type = 4;
+   */
+  type: string;
+
+  /**
+   * @generated from field: innkeeper.hosting.v1.WordPressChangeState state = 5;
+   */
+  state: WordPressChangeState;
+
+  /**
+   * Of a plugin, a theme or WordPress, the version on the live site, and that in
+   * the copy.
+   *
+   * @generated from field: string from_version = 6;
+   */
+  fromVersion: string;
+
+  /**
+   * @generated from field: string to_version = 7;
+   */
+  toVersion: string;
+
+  /**
+   * How many files, pictures, settings or rows.
+   *
+   * @generated from field: uint32 count = 8;
+   */
+  count: number;
+
+  /**
+   * It was changed on the live site, too: bringing it takes that away.
+   *
+   * @generated from field: bool live_changed = 9;
+   */
+  liveChanged: boolean;
+
+  /**
+   * The copy turned it on, or off.
+   *
+   * @generated from field: bool turned_on = 10;
+   */
+  turnedOn: boolean;
+
+  /**
+   * @generated from field: bool turned_off = 11;
+   */
+  turnedOff: boolean;
+
+  /**
+   * The names of some of its files or settings.
+   *
+   * @generated from field: repeated string names = 12;
+   */
+  names: string[];
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.WordPressChange.
+ * Use `create(WordPressChangeSchema)` to create a new message.
+ */
+export const WordPressChangeSchema: GenMessage<WordPressChange> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 19);
+
+/**
+ * @generated from message innkeeper.hosting.v1.BringWordPressCopyRequest
+ */
+export type BringWordPressCopyRequest = Message<"innkeeper.hosting.v1.BringWordPressCopyRequest"> & {
+  /**
+   * The copy.
+   *
+   * @generated from field: string site_id = 1;
+   */
+  siteId: string;
+
+  /**
+   * What to bring, by WordPressChange.id.
+   *
+   * @generated from field: repeated string change_ids = 2;
+   */
+  changeIds: string[];
+
+  /**
+   * Those of them that were changed on the live site, too, and whose changes
+   * there may be lost. If others are found to be, nothing happens at all.
+   *
+   * @generated from field: repeated string overwrite_ids = 3;
+   */
+  overwriteIds: string[];
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.BringWordPressCopyRequest.
+ * Use `create(BringWordPressCopyRequestSchema)` to create a new message.
+ */
+export const BringWordPressCopyRequestSchema: GenMessage<BringWordPressCopyRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 20);
+
+/**
+ * @generated from message innkeeper.hosting.v1.BringWordPressCopyResponse
+ */
+export type BringWordPressCopyResponse = Message<"innkeeper.hosting.v1.BringWordPressCopyResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.BringWordPressCopyResponse.
+ * Use `create(BringWordPressCopyResponseSchema)` to create a new message.
+ */
+export const BringWordPressCopyResponseSchema: GenMessage<BringWordPressCopyResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 21);
+
+/**
  * @generated from message innkeeper.hosting.v1.ListHeldMailsRequest
  */
 export type ListHeldMailsRequest = Message<"innkeeper.hosting.v1.ListHeldMailsRequest"> & {
@@ -496,7 +729,7 @@ export type ListHeldMailsRequest = Message<"innkeeper.hosting.v1.ListHeldMailsRe
  * Use `create(ListHeldMailsRequestSchema)` to create a new message.
  */
 export const ListHeldMailsRequestSchema: GenMessage<ListHeldMailsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_wordpress, 16);
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 22);
 
 /**
  * @generated from message innkeeper.hosting.v1.ListHeldMailsResponse
@@ -513,7 +746,7 @@ export type ListHeldMailsResponse = Message<"innkeeper.hosting.v1.ListHeldMailsR
  * Use `create(ListHeldMailsResponseSchema)` to create a new message.
  */
 export const ListHeldMailsResponseSchema: GenMessage<ListHeldMailsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_wordpress, 17);
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 23);
 
 /**
  * @generated from message innkeeper.hosting.v1.ReadHeldMailRequest
@@ -535,7 +768,7 @@ export type ReadHeldMailRequest = Message<"innkeeper.hosting.v1.ReadHeldMailRequ
  * Use `create(ReadHeldMailRequestSchema)` to create a new message.
  */
 export const ReadHeldMailRequestSchema: GenMessage<ReadHeldMailRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_wordpress, 18);
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 24);
 
 /**
  * @generated from message innkeeper.hosting.v1.ReadHeldMailResponse
@@ -552,7 +785,7 @@ export type ReadHeldMailResponse = Message<"innkeeper.hosting.v1.ReadHeldMailRes
  * Use `create(ReadHeldMailResponseSchema)` to create a new message.
  */
 export const ReadHeldMailResponseSchema: GenMessage<ReadHeldMailResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_wordpress, 19);
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 25);
 
 /**
  * HeldMail is a mail that a copy would have sent. Its texts come from the copy's
@@ -608,7 +841,7 @@ export type HeldMail = Message<"innkeeper.hosting.v1.HeldMail"> & {
  * Use `create(HeldMailSchema)` to create a new message.
  */
 export const HeldMailSchema: GenMessage<HeldMail> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_wordpress, 20);
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 26);
 
 /**
  * @generated from message innkeeper.hosting.v1.ReadWordPressJobRequest
@@ -625,7 +858,7 @@ export type ReadWordPressJobRequest = Message<"innkeeper.hosting.v1.ReadWordPres
  * Use `create(ReadWordPressJobRequestSchema)` to create a new message.
  */
 export const ReadWordPressJobRequestSchema: GenMessage<ReadWordPressJobRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_wordpress, 21);
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 27);
 
 /**
  * @generated from message innkeeper.hosting.v1.ReadWordPressJobResponse
@@ -652,7 +885,7 @@ export type ReadWordPressJobResponse = Message<"innkeeper.hosting.v1.ReadWordPre
  * Use `create(ReadWordPressJobResponseSchema)` to create a new message.
  */
 export const ReadWordPressJobResponseSchema: GenMessage<ReadWordPressJobResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_wordpress, 22);
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 28);
 
 /**
  * WordPressJob is a change to a site's WordPress and how it does.
@@ -702,7 +935,123 @@ export type WordPressJob = Message<"innkeeper.hosting.v1.WordPressJob"> & {
  * Use `create(WordPressJobSchema)` to create a new message.
  */
 export const WordPressJobSchema: GenMessage<WordPressJob> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_wordpress, 23);
+  messageDesc(file_innkeeper_hosting_v1_wordpress, 29);
+
+/**
+ * @generated from enum innkeeper.hosting.v1.WordPressChangeKind
+ */
+export enum WordPressChangeKind {
+  /**
+   * @generated from enum value: WORD_PRESS_CHANGE_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * WordPress itself.
+   *
+   * @generated from enum value: WORD_PRESS_CHANGE_KIND_CORE = 1;
+   */
+  CORE = 1,
+
+  /**
+   * @generated from enum value: WORD_PRESS_CHANGE_KIND_PLUGIN = 2;
+   */
+  PLUGIN = 2,
+
+  /**
+   * @generated from enum value: WORD_PRESS_CHANGE_KIND_THEME = 3;
+   */
+  THEME = 3,
+
+  /**
+   * @generated from enum value: WORD_PRESS_CHANGE_KIND_TRANSLATIONS = 4;
+   */
+  TRANSLATIONS = 4,
+
+  /**
+   * @generated from enum value: WORD_PRESS_CHANGE_KIND_PICTURES = 5;
+   */
+  PICTURES = 5,
+
+  /**
+   * Other files, by the folder that they are in.
+   *
+   * @generated from enum value: WORD_PRESS_CHANGE_KIND_FILES = 6;
+   */
+  FILES = 6,
+
+  /**
+   * How the site looks: the theme's settings, menus, templates, widgets, its name.
+   *
+   * @generated from enum value: WORD_PRESS_CHANGE_KIND_LOOK = 7;
+   */
+  LOOK = 7,
+
+  /**
+   * A page, a post, a product or something like them.
+   *
+   * @generated from enum value: WORD_PRESS_CHANGE_KIND_POST = 8;
+   */
+  POST = 8,
+
+  /**
+   * Categories and tags.
+   *
+   * @generated from enum value: WORD_PRESS_CHANGE_KIND_TERMS = 9;
+   */
+  TERMS = 9,
+
+  /**
+   * Other settings, of WordPress and of plugins.
+   *
+   * @generated from enum value: WORD_PRESS_CHANGE_KIND_SETTINGS = 10;
+   */
+  SETTINGS = 10,
+
+  /**
+   * What a plugin keeps in a table of its own.
+   *
+   * @generated from enum value: WORD_PRESS_CHANGE_KIND_TABLE = 11;
+   */
+  TABLE = 11,
+}
+
+/**
+ * Describes the enum innkeeper.hosting.v1.WordPressChangeKind.
+ */
+export const WordPressChangeKindSchema: GenEnum<WordPressChangeKind> = /*@__PURE__*/
+  enumDesc(file_innkeeper_hosting_v1_wordpress, 0);
+
+/**
+ * @generated from enum innkeeper.hosting.v1.WordPressChangeState
+ */
+export enum WordPressChangeState {
+  /**
+   * @generated from enum value: WORD_PRESS_CHANGE_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: WORD_PRESS_CHANGE_STATE_ADDED = 1;
+   */
+  ADDED = 1,
+
+  /**
+   * @generated from enum value: WORD_PRESS_CHANGE_STATE_CHANGED = 2;
+   */
+  CHANGED = 2,
+
+  /**
+   * @generated from enum value: WORD_PRESS_CHANGE_STATE_REMOVED = 3;
+   */
+  REMOVED = 3,
+}
+
+/**
+ * Describes the enum innkeeper.hosting.v1.WordPressChangeState.
+ */
+export const WordPressChangeStateSchema: GenEnum<WordPressChangeState> = /*@__PURE__*/
+  enumDesc(file_innkeeper_hosting_v1_wordpress, 1);
 
 /**
  * @generated from enum innkeeper.hosting.v1.WordPressJobKind
@@ -727,13 +1076,20 @@ export enum WordPressJobKind {
    * @generated from enum value: WORD_PRESS_JOB_KIND_MOVE = 3;
    */
   MOVE = 3,
+
+  /**
+   * Something came from a copy.
+   *
+   * @generated from enum value: WORD_PRESS_JOB_KIND_BRING = 4;
+   */
+  BRING = 4,
 }
 
 /**
  * Describes the enum innkeeper.hosting.v1.WordPressJobKind.
  */
 export const WordPressJobKindSchema: GenEnum<WordPressJobKind> = /*@__PURE__*/
-  enumDesc(file_innkeeper_hosting_v1_wordpress, 0);
+  enumDesc(file_innkeeper_hosting_v1_wordpress, 2);
 
 /**
  * @generated from enum innkeeper.hosting.v1.WordPressJobState
@@ -773,7 +1129,7 @@ export enum WordPressJobState {
  * Describes the enum innkeeper.hosting.v1.WordPressJobState.
  */
 export const WordPressJobStateSchema: GenEnum<WordPressJobState> = /*@__PURE__*/
-  enumDesc(file_innkeeper_hosting_v1_wordpress, 1);
+  enumDesc(file_innkeeper_hosting_v1_wordpress, 3);
 
 /**
  * WordPressService looks after WordPress in PHP sites, whoever installed it
@@ -873,6 +1229,30 @@ export const WordPressService: GenService<{
     methodKind: "unary";
     input: typeof ReadHeldMailRequestSchema;
     output: typeof ReadHeldMailResponseSchema;
+  },
+  /**
+   * CompareWordPressCopy says what was changed in a copy since it was made, and
+   * what the live site has got since (ADR-0087).
+   *
+   * @generated from rpc innkeeper.hosting.v1.WordPressService.CompareWordPressCopy
+   */
+  compareWordPressCopy: {
+    methodKind: "unary";
+    input: typeof CompareWordPressCopyRequestSchema;
+    output: typeof CompareWordPressCopyResponseSchema;
+  },
+  /**
+   * BringWordPressCopy brings some of that to the live site, whose
+   * ReadWordPressJob says how far it is. What the live site has got since stays.
+   * The site is kept before, as for an update, and comes back by itself if it
+   * does not work afterwards.
+   *
+   * @generated from rpc innkeeper.hosting.v1.WordPressService.BringWordPressCopy
+   */
+  bringWordPressCopy: {
+    methodKind: "unary";
+    input: typeof BringWordPressCopyRequestSchema;
+    output: typeof BringWordPressCopyResponseSchema;
   },
   /**
    * ReadWordPressJob returns the last change of a WordPress, such as an update,

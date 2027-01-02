@@ -59,6 +59,24 @@ host_at() {
 	echo "$host"
 }
 
+# what_is FOLDER: its files, for comparing: size, time and name. The names may have
+# anything in them but a zero.
+what_is() {
+	(cd -- "$1" && find . -type f -printf '%s\t%Ts\t%P\0')
+}
+
+# changes DO COPY: what was changed in the copy in that folder since it was made,
+# for the live site in root (copy-changes.php).
+changes() {
+	local do=$1 copy=$2 lists
+	lists=$(mktemp -d)
+	what_is "$root" >"$lists/live"
+	what_is "$copy" >"$lists/copy"
+	IK_DO=$do IK_LIVE=$root IK_COPY=$copy IK_LISTS=$lists IK_FACTS=$(dirname -- "$copy")/.innkeeper-copy \
+		IK_COPY_IS=$(bare_at "$copy" eval 'echo json_encode( array( DB_HOST, DB_USER, DB_PASSWORD, DB_NAME, get_option( "home" ) ) );') \
+		bare eval-file "$share/copy-changes.php"
+}
+
 # mib KIB: as people read it.
 mib() {
 	if (($1 >= 1048576)); then

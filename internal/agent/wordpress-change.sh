@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 #
 # Changes the WordPress in WP_ROOT, a site's document root (ADR-0027, decision
-# 8): WP_JOB is update, move or undo. The agent runs it as the project, in its
-# cage, and shows people what it prints. An update and a move make a copy
-# first; undo puts it back. Only the agent knows whether the site works
+# 8): WP_JOB is update, move, bring or undo. The agent runs it as the project, in
+# its cage, and shows people what it prints. All but undo make a copy of the
+# site first; undo puts it back. Only the agent knows whether the site works
 # afterwards. The copy and undo run none of the site's code, so that they work
 # for a site that does not. WP_JOB whole changes nothing: it succeeds if
 # WordPress has its settings and tables, and so lets nobody install it.
@@ -87,6 +87,32 @@ move() {
 	bare cache flush --quiet
 }
 
+# bring: WP_UNITS from the copy in WP_COPY, one per line, and of them WP_OVER
+# although the live site has changed them, too (ADR-0087).
+bring() {
+	local todo what state name slug failed=''
+	todo=$(mktemp)
+	trap 'rm -f -- .maintenance' EXIT
+	IK_UNITS=$WP_UNITS IK_OVER=$WP_OVER IK_KEEP=$store/copy/pictures IK_OUT=$todo changes apply "$WP_COPY"
+	# What is turned off goes first: two that do the same may not both be on.
+	while read -r what state name; do
+		slug=${name%%/*}
+		slug=${slug%.php}
+		case "$what $state" in
+		"core new") wp core update-db || failed=yes ;;
+		"plugin off") wp plugin deactivate "$slug" || failed=yes ;;
+		"plugin on") wp plugin activate "$slug" || failed=yes ;;
+		"theme on") wp theme activate "$name" || failed=yes ;;
+		esac
+	done < <(sort -k 2,2 -- "$todo")
+	echo "Counting anew, and emptying the caches."
+	wp eval-file "$share/copy-after.php" || true
+	wp rewrite flush --quiet || true
+	bare cache flush --quiet || true
+	rm -f -- .maintenance
+	[[ -z $failed ]] || fail "Not everything could be turned on or off as it is in the copy."
+}
+
 # undo: the agent has closed the site at the web server. Without that,
 # visitors would meet WordPress's own installer while there is no database.
 undo() {
@@ -100,9 +126,15 @@ undo() {
 	# Each file with its own mode. Without -p, folders keep the group bit that
 	# they get here, which has the web server read what is made in them.
 	tar -C "$store/copy/files" -cf - . | (umask 0 && tar --no-same-permissions -xf -)
+	# Pictures that others took the place of (bring).
+	if [[ -d $store/copy/pictures ]]; then
+		tar -C "$store/copy/pictures" -cf - . | (umask 0 && tar --no-same-permissions -xf -)
+	fi
+	rm -f -- .maintenance
 	prefix=$(prefix)
 	readarray -t tables < <(tables_at "$root" "$prefix")
 	for table in "${tables[@]}"; do
+		[[ -n $table ]] || continue
 		sql "SET foreign_key_checks = 0; DROP TABLE \`${table//\`/\`\`}\`"
 	done
 	bare db import "$store/copy/database.sql" --quiet
@@ -121,7 +153,7 @@ main() {
 	case $WP_JOB in
 	undo) undo ;;
 	whole) whole ;;
-	update | move)
+	update | move | bring)
 		# A site whose own code does not run is changed without it.
 		if ! wp eval 'true;' >/dev/null 2>&1; then
 			echo "The site's own code does not run, so this is done without it."
@@ -130,6 +162,11 @@ main() {
 		# Before the copy: it takes the place of the last one.
 		if [[ $WP_JOB == move ]] && bare core is-installed --network 2>/dev/null; then
 			fail "This WordPress is a network of sites, which must be moved by hand."
+		fi
+		# Before the copy, too: nothing has happened yet if this refuses.
+		if [[ $WP_JOB == bring ]]; then
+			echo "Looking what was changed in the copy."
+			IK_UNITS=$WP_UNITS IK_OVER=$WP_OVER changes check "$WP_COPY"
 		fi
 		make_copy
 		"$WP_JOB"

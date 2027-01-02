@@ -1066,7 +1066,7 @@ func (x WordPressJob_State) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use WordPressJob_State.Descriptor instead.
 func (WordPressJob_State) EnumDescriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{94, 0}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{99, 0}
 }
 
 type UnpackProgress_State int32
@@ -1119,7 +1119,7 @@ func (x UnpackProgress_State) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use UnpackProgress_State.Descriptor instead.
 func (UnpackProgress_State) EnumDescriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{329, 0}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{334, 0}
 }
 
 // EnrollRequest carries the join token's secret and the new node's request.
@@ -4699,6 +4699,7 @@ type AgentRequest struct {
 	//	*AgentRequest_ReadUnpack
 	//	*AgentRequest_FindDatabaseUses
 	//	*AgentRequest_ReadHeldMail
+	//	*AgentRequest_CompareWordpressCopy
 	Body          isAgentRequest_Body `protobuf_oneof:"body"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5466,6 +5467,15 @@ func (x *AgentRequest) GetReadHeldMail() *ReadHeldMailRequest {
 	return nil
 }
 
+func (x *AgentRequest) GetCompareWordpressCopy() *CompareWordPressCopyRequest {
+	if x != nil {
+		if x, ok := x.Body.(*AgentRequest_CompareWordpressCopy); ok {
+			return x.CompareWordpressCopy
+		}
+	}
+	return nil
+}
+
 type isAgentRequest_Body interface {
 	isAgentRequest_Body()
 }
@@ -5786,6 +5796,10 @@ type AgentRequest_ReadHeldMail struct {
 	ReadHeldMail *ReadHeldMailRequest `protobuf:"bytes,88,opt,name=read_held_mail,json=readHeldMail,proto3,oneof"`
 }
 
+type AgentRequest_CompareWordpressCopy struct {
+	CompareWordpressCopy *CompareWordPressCopyRequest `protobuf:"bytes,89,opt,name=compare_wordpress_copy,json=compareWordpressCopy,proto3,oneof"`
+}
+
 func (*AgentRequest_ReadSiteLog) isAgentRequest_Body() {}
 
 func (*AgentRequest_ReadDatabaseSizes) isAgentRequest_Body() {}
@@ -5944,6 +5958,8 @@ func (*AgentRequest_FindDatabaseUses) isAgentRequest_Body() {}
 
 func (*AgentRequest_ReadHeldMail) isAgentRequest_Body() {}
 
+func (*AgentRequest_CompareWordpressCopy) isAgentRequest_Body() {}
+
 // AgentResponse answers a request.
 type AgentResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -6029,6 +6045,7 @@ type AgentResponse struct {
 	//	*AgentResponse_ReadUnpack
 	//	*AgentResponse_FindDatabaseUses
 	//	*AgentResponse_ReadHeldMail
+	//	*AgentResponse_CompareWordpressCopy
 	Result        isAgentResponse_Result `protobuf_oneof:"result"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -6789,6 +6806,15 @@ func (x *AgentResponse) GetReadHeldMail() *ReadHeldMailResponse {
 	return nil
 }
 
+func (x *AgentResponse) GetCompareWordpressCopy() *CompareWordPressCopyResponse {
+	if x != nil {
+		if x, ok := x.Result.(*AgentResponse_CompareWordpressCopy); ok {
+			return x.CompareWordpressCopy
+		}
+	}
+	return nil
+}
+
 type isAgentResponse_Result interface {
 	isAgentResponse_Result()
 }
@@ -7109,6 +7135,10 @@ type AgentResponse_ReadHeldMail struct {
 	ReadHeldMail *ReadHeldMailResponse `protobuf:"bytes,88,opt,name=read_held_mail,json=readHeldMail,proto3,oneof"`
 }
 
+type AgentResponse_CompareWordpressCopy struct {
+	CompareWordpressCopy *CompareWordPressCopyResponse `protobuf:"bytes,89,opt,name=compare_wordpress_copy,json=compareWordpressCopy,proto3,oneof"`
+}
+
 func (*AgentResponse_Error) isAgentResponse_Result() {}
 
 func (*AgentResponse_ReadSiteLog) isAgentResponse_Result() {}
@@ -7266,6 +7296,8 @@ func (*AgentResponse_ReadUnpack) isAgentResponse_Result() {}
 func (*AgentResponse_FindDatabaseUses) isAgentResponse_Result() {}
 
 func (*AgentResponse_ReadHeldMail) isAgentResponse_Result() {}
+
+func (*AgentResponse_CompareWordpressCopy) isAgentResponse_Result() {}
 
 // AgentError says why a request was not answered.
 type AgentError struct {
@@ -9917,6 +9949,7 @@ type StartWordPressJobRequest struct {
 	//	*StartWordPressJobRequest_Update
 	//	*StartWordPressJobRequest_Undo
 	//	*StartWordPressJobRequest_Move
+	//	*StartWordPressJobRequest_Bring
 	Job           isStartWordPressJobRequest_Job `protobuf_oneof:"job"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -10000,6 +10033,15 @@ func (x *StartWordPressJobRequest) GetMove() *WordPressMove {
 	return nil
 }
 
+func (x *StartWordPressJobRequest) GetBring() *WordPressBring {
+	if x != nil {
+		if x, ok := x.Job.(*StartWordPressJobRequest_Bring); ok {
+			return x.Bring
+		}
+	}
+	return nil
+}
+
 type isStartWordPressJobRequest_Job interface {
 	isStartWordPressJobRequest_Job()
 }
@@ -10016,11 +10058,17 @@ type StartWordPressJobRequest_Move struct {
 	Move *WordPressMove `protobuf:"bytes,5,opt,name=move,proto3,oneof"`
 }
 
+type StartWordPressJobRequest_Bring struct {
+	Bring *WordPressBring `protobuf:"bytes,6,opt,name=bring,proto3,oneof"`
+}
+
 func (*StartWordPressJobRequest_Update) isStartWordPressJobRequest_Job() {}
 
 func (*StartWordPressJobRequest_Undo) isStartWordPressJobRequest_Job() {}
 
 func (*StartWordPressJobRequest_Move) isStartWordPressJobRequest_Job() {}
+
+func (*StartWordPressJobRequest_Bring) isStartWordPressJobRequest_Job() {}
 
 // WordPressUpdate updates what it names to the newest versions.
 type WordPressUpdate struct {
@@ -10175,6 +10223,72 @@ func (x *WordPressMove) GetUrl() string {
 	return ""
 }
 
+// WordPressBring has a live site get what was changed in a copy of it
+// (ADR-0087). What was changed on the live site as well is refused, unless it is
+// named in over, and then nothing of all of it happens.
+type WordPressBring struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The copy's name.
+	Copy string `protobuf:"bytes,1,opt,name=copy,proto3" json:"copy,omitempty"`
+	// What to bring, by WordPressChange.id.
+	Changes []string `protobuf:"bytes,2,rep,name=changes,proto3" json:"changes,omitempty"`
+	// Those of them whose changes on the live site may be lost.
+	Over          []string `protobuf:"bytes,3,rep,name=over,proto3" json:"over,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WordPressBring) Reset() {
+	*x = WordPressBring{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[91]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WordPressBring) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WordPressBring) ProtoMessage() {}
+
+func (x *WordPressBring) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[91]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WordPressBring.ProtoReflect.Descriptor instead.
+func (*WordPressBring) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{91}
+}
+
+func (x *WordPressBring) GetCopy() string {
+	if x != nil {
+		return x.Copy
+	}
+	return ""
+}
+
+func (x *WordPressBring) GetChanges() []string {
+	if x != nil {
+		return x.Changes
+	}
+	return nil
+}
+
+func (x *WordPressBring) GetOver() []string {
+	if x != nil {
+		return x.Over
+	}
+	return nil
+}
+
 type StartWordPressJobResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -10183,7 +10297,7 @@ type StartWordPressJobResponse struct {
 
 func (x *StartWordPressJobResponse) Reset() {
 	*x = StartWordPressJobResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[91]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10195,7 +10309,7 @@ func (x *StartWordPressJobResponse) String() string {
 func (*StartWordPressJobResponse) ProtoMessage() {}
 
 func (x *StartWordPressJobResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[91]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10208,7 +10322,349 @@ func (x *StartWordPressJobResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartWordPressJobResponse.ProtoReflect.Descriptor instead.
 func (*StartWordPressJobResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{91}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{92}
+}
+
+// CompareWordPressCopyRequest asks what was changed in a copy since it was made,
+// and what its live site has got since.
+type CompareWordPressCopyRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Account string                 `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	// The copy's name.
+	Site          string `protobuf:"bytes,2,opt,name=site,proto3" json:"site,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CompareWordPressCopyRequest) Reset() {
+	*x = CompareWordPressCopyRequest{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[93]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompareWordPressCopyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompareWordPressCopyRequest) ProtoMessage() {}
+
+func (x *CompareWordPressCopyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[93]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompareWordPressCopyRequest.ProtoReflect.Descriptor instead.
+func (*CompareWordPressCopyRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{93}
+}
+
+func (x *CompareWordPressCopyRequest) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *CompareWordPressCopyRequest) GetSite() string {
+	if x != nil {
+		return x.Site
+	}
+	return ""
+}
+
+type CompareWordPressCopyResponse struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Changes []*WordPressChange     `protobuf:"bytes,1,rep,name=changes,proto3" json:"changes,omitempty"`
+	// How many more there are than were told.
+	More  uint32          `protobuf:"varint,2,opt,name=more,proto3" json:"more,omitempty"`
+	Since *WordPressSince `protobuf:"bytes,3,opt,name=since,proto3" json:"since,omitempty"`
+	// Tables that cannot be compared any more, as an update has changed their form.
+	Skipped []string `protobuf:"bytes,4,rep,name=skipped,proto3" json:"skipped,omitempty"`
+	// Why they could not be compared; nothing else is set then.
+	Error         string `protobuf:"bytes,5,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CompareWordPressCopyResponse) Reset() {
+	*x = CompareWordPressCopyResponse{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[94]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompareWordPressCopyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompareWordPressCopyResponse) ProtoMessage() {}
+
+func (x *CompareWordPressCopyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[94]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompareWordPressCopyResponse.ProtoReflect.Descriptor instead.
+func (*CompareWordPressCopyResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{94}
+}
+
+func (x *CompareWordPressCopyResponse) GetChanges() []*WordPressChange {
+	if x != nil {
+		return x.Changes
+	}
+	return nil
+}
+
+func (x *CompareWordPressCopyResponse) GetMore() uint32 {
+	if x != nil {
+		return x.More
+	}
+	return 0
+}
+
+func (x *CompareWordPressCopyResponse) GetSince() *WordPressSince {
+	if x != nil {
+		return x.Since
+	}
+	return nil
+}
+
+func (x *CompareWordPressCopyResponse) GetSkipped() []string {
+	if x != nil {
+		return x.Skipped
+	}
+	return nil
+}
+
+func (x *CompareWordPressCopyResponse) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+// WordPressSince is what visitors and others have done on a live site since a
+// copy of it was made.
+type WordPressSince struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Orders   uint32                 `protobuf:"varint,1,opt,name=orders,proto3" json:"orders,omitempty"`
+	Comments uint32                 `protobuf:"varint,2,opt,name=comments,proto3" json:"comments,omitempty"`
+	People   uint32                 `protobuf:"varint,3,opt,name=people,proto3" json:"people,omitempty"`
+	// Pages, posts and products that were written or changed.
+	Posts         uint32 `protobuf:"varint,4,opt,name=posts,proto3" json:"posts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WordPressSince) Reset() {
+	*x = WordPressSince{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[95]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WordPressSince) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WordPressSince) ProtoMessage() {}
+
+func (x *WordPressSince) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[95]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WordPressSince.ProtoReflect.Descriptor instead.
+func (*WordPressSince) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{95}
+}
+
+func (x *WordPressSince) GetOrders() uint32 {
+	if x != nil {
+		return x.Orders
+	}
+	return 0
+}
+
+func (x *WordPressSince) GetComments() uint32 {
+	if x != nil {
+		return x.Comments
+	}
+	return 0
+}
+
+func (x *WordPressSince) GetPeople() uint32 {
+	if x != nil {
+		return x.People
+	}
+	return 0
+}
+
+func (x *WordPressSince) GetPosts() uint32 {
+	if x != nil {
+		return x.Posts
+	}
+	return 0
+}
+
+// WordPressChange is something that was changed in a copy.
+type WordPressChange struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Such as "plugin:woocommerce" or "post:42".
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// "core", "plugin", "theme", "translations", "pictures", "files", "look", "post",
+	// "terms", "settings" or "table".
+	Kind string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	// What people call it; of files and tables, their names.
+	Title string `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	// Of a post, its type, such as "page" or "product".
+	Type string `protobuf:"bytes,4,opt,name=type,proto3" json:"type,omitempty"`
+	// "added", "changed" or "removed".
+	State string `protobuf:"bytes,5,opt,name=state,proto3" json:"state,omitempty"`
+	// Of a plugin, a theme or WordPress, the version on the live site and in the
+	// copy.
+	From string `protobuf:"bytes,6,opt,name=from,proto3" json:"from,omitempty"`
+	To   string `protobuf:"bytes,7,opt,name=to,proto3" json:"to,omitempty"`
+	// How many files, pictures, settings or rows.
+	Count uint32 `protobuf:"varint,8,opt,name=count,proto3" json:"count,omitempty"`
+	// It was changed on the live site, too.
+	LiveChanged bool `protobuf:"varint,9,opt,name=live_changed,json=liveChanged,proto3" json:"live_changed,omitempty"`
+	// "on" or "off" if the copy turned it on or off.
+	Active string `protobuf:"bytes,10,opt,name=active,proto3" json:"active,omitempty"`
+	// The names of some of its files or settings.
+	Names         []string `protobuf:"bytes,11,rep,name=names,proto3" json:"names,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WordPressChange) Reset() {
+	*x = WordPressChange{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[96]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WordPressChange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WordPressChange) ProtoMessage() {}
+
+func (x *WordPressChange) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[96]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WordPressChange.ProtoReflect.Descriptor instead.
+func (*WordPressChange) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{96}
+}
+
+func (x *WordPressChange) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *WordPressChange) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *WordPressChange) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *WordPressChange) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *WordPressChange) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *WordPressChange) GetFrom() string {
+	if x != nil {
+		return x.From
+	}
+	return ""
+}
+
+func (x *WordPressChange) GetTo() string {
+	if x != nil {
+		return x.To
+	}
+	return ""
+}
+
+func (x *WordPressChange) GetCount() uint32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+func (x *WordPressChange) GetLiveChanged() bool {
+	if x != nil {
+		return x.LiveChanged
+	}
+	return false
+}
+
+func (x *WordPressChange) GetActive() string {
+	if x != nil {
+		return x.Active
+	}
+	return ""
+}
+
+func (x *WordPressChange) GetNames() []string {
+	if x != nil {
+		return x.Names
+	}
+	return nil
 }
 
 // ReadWordPressJobRequest asks for a site's last job.
@@ -10222,7 +10678,7 @@ type ReadWordPressJobRequest struct {
 
 func (x *ReadWordPressJobRequest) Reset() {
 	*x = ReadWordPressJobRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[92]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10234,7 +10690,7 @@ func (x *ReadWordPressJobRequest) String() string {
 func (*ReadWordPressJobRequest) ProtoMessage() {}
 
 func (x *ReadWordPressJobRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[92]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10247,7 +10703,7 @@ func (x *ReadWordPressJobRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadWordPressJobRequest.ProtoReflect.Descriptor instead.
 func (*ReadWordPressJobRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{92}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *ReadWordPressJobRequest) GetAccount() string {
@@ -10277,7 +10733,7 @@ type ReadWordPressJobResponse struct {
 
 func (x *ReadWordPressJobResponse) Reset() {
 	*x = ReadWordPressJobResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[93]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10289,7 +10745,7 @@ func (x *ReadWordPressJobResponse) String() string {
 func (*ReadWordPressJobResponse) ProtoMessage() {}
 
 func (x *ReadWordPressJobResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[93]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10302,7 +10758,7 @@ func (x *ReadWordPressJobResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadWordPressJobResponse.ProtoReflect.Descriptor instead.
 func (*ReadWordPressJobResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{93}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *ReadWordPressJobResponse) GetJob() *WordPressJob {
@@ -10322,7 +10778,7 @@ func (x *ReadWordPressJobResponse) GetCopyMadeAt() *timestamppb.Timestamp {
 // WordPressJob is a job and how it does.
 type WordPressJob struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// "update", "undo" or "move".
+	// "update", "undo", "move" or "bring".
 	Kind      string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
 	State     WordPressJob_State     `protobuf:"varint,2,opt,name=state,proto3,enum=innkeeper.agent.v1.WordPressJob_State" json:"state,omitempty"`
 	StartedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
@@ -10338,7 +10794,7 @@ type WordPressJob struct {
 
 func (x *WordPressJob) Reset() {
 	*x = WordPressJob{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[94]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10350,7 +10806,7 @@ func (x *WordPressJob) String() string {
 func (*WordPressJob) ProtoMessage() {}
 
 func (x *WordPressJob) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[94]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10363,7 +10819,7 @@ func (x *WordPressJob) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WordPressJob.ProtoReflect.Descriptor instead.
 func (*WordPressJob) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{94}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *WordPressJob) GetKind() string {
@@ -10424,7 +10880,7 @@ type OpenTerminalRequest struct {
 
 func (x *OpenTerminalRequest) Reset() {
 	*x = OpenTerminalRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[95]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10436,7 +10892,7 @@ func (x *OpenTerminalRequest) String() string {
 func (*OpenTerminalRequest) ProtoMessage() {}
 
 func (x *OpenTerminalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[95]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10449,7 +10905,7 @@ func (x *OpenTerminalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenTerminalRequest.ProtoReflect.Descriptor instead.
 func (*OpenTerminalRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{95}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *OpenTerminalRequest) GetAccount() string {
@@ -10481,7 +10937,7 @@ type OpenTerminalResponse struct {
 
 func (x *OpenTerminalResponse) Reset() {
 	*x = OpenTerminalResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[96]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10493,7 +10949,7 @@ func (x *OpenTerminalResponse) String() string {
 func (*OpenTerminalResponse) ProtoMessage() {}
 
 func (x *OpenTerminalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[96]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10506,7 +10962,7 @@ func (x *OpenTerminalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenTerminalResponse.ProtoReflect.Descriptor instead.
 func (*OpenTerminalResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{96}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{101}
 }
 
 // FileRequest works on an account's files as the account, through
@@ -10539,7 +10995,7 @@ type FileRequest struct {
 
 func (x *FileRequest) Reset() {
 	*x = FileRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[97]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10551,7 +11007,7 @@ func (x *FileRequest) String() string {
 func (*FileRequest) ProtoMessage() {}
 
 func (x *FileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[97]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10564,7 +11020,7 @@ func (x *FileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileRequest.ProtoReflect.Descriptor instead.
 func (*FileRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{97}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *FileRequest) GetAccount() string {
@@ -10753,7 +11209,7 @@ type FilePath struct {
 
 func (x *FilePath) Reset() {
 	*x = FilePath{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[98]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10765,7 +11221,7 @@ func (x *FilePath) String() string {
 func (*FilePath) ProtoMessage() {}
 
 func (x *FilePath) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[98]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10778,7 +11234,7 @@ func (x *FilePath) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilePath.ProtoReflect.Descriptor instead.
 func (*FilePath) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{98}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{103}
 }
 
 func (x *FilePath) GetPath() string {
@@ -10800,7 +11256,7 @@ type FindFiles struct {
 
 func (x *FindFiles) Reset() {
 	*x = FindFiles{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[99]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10812,7 +11268,7 @@ func (x *FindFiles) String() string {
 func (*FindFiles) ProtoMessage() {}
 
 func (x *FindFiles) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[99]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10825,7 +11281,7 @@ func (x *FindFiles) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindFiles.ProtoReflect.Descriptor instead.
 func (*FindFiles) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{99}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *FindFiles) GetPath() string {
@@ -10852,7 +11308,7 @@ type RenameFile struct {
 
 func (x *RenameFile) Reset() {
 	*x = RenameFile{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[100]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10864,7 +11320,7 @@ func (x *RenameFile) String() string {
 func (*RenameFile) ProtoMessage() {}
 
 func (x *RenameFile) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[100]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10877,7 +11333,7 @@ func (x *RenameFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameFile.ProtoReflect.Descriptor instead.
 func (*RenameFile) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{100}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *RenameFile) GetFrom() string {
@@ -10905,7 +11361,7 @@ type RemoveFile struct {
 
 func (x *RemoveFile) Reset() {
 	*x = RemoveFile{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[101]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10917,7 +11373,7 @@ func (x *RemoveFile) String() string {
 func (*RemoveFile) ProtoMessage() {}
 
 func (x *RemoveFile) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[101]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10930,7 +11386,7 @@ func (x *RemoveFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveFile.ProtoReflect.Descriptor instead.
 func (*RemoveFile) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{101}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *RemoveFile) GetPath() string {
@@ -10958,7 +11414,7 @@ type ChangeFileMode struct {
 
 func (x *ChangeFileMode) Reset() {
 	*x = ChangeFileMode{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[102]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10970,7 +11426,7 @@ func (x *ChangeFileMode) String() string {
 func (*ChangeFileMode) ProtoMessage() {}
 
 func (x *ChangeFileMode) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[102]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10983,7 +11439,7 @@ func (x *ChangeFileMode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeFileMode.ProtoReflect.Descriptor instead.
 func (*ChangeFileMode) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{102}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{107}
 }
 
 func (x *ChangeFileMode) GetPath() string {
@@ -11011,7 +11467,7 @@ type ReadFile struct {
 
 func (x *ReadFile) Reset() {
 	*x = ReadFile{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[103]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11023,7 +11479,7 @@ func (x *ReadFile) String() string {
 func (*ReadFile) ProtoMessage() {}
 
 func (x *ReadFile) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[103]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11036,7 +11492,7 @@ func (x *ReadFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadFile.ProtoReflect.Descriptor instead.
 func (*ReadFile) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{103}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{108}
 }
 
 func (x *ReadFile) GetPath() string {
@@ -11065,7 +11521,7 @@ type WriteFile struct {
 
 func (x *WriteFile) Reset() {
 	*x = WriteFile{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[104]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11077,7 +11533,7 @@ func (x *WriteFile) String() string {
 func (*WriteFile) ProtoMessage() {}
 
 func (x *WriteFile) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[104]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11090,7 +11546,7 @@ func (x *WriteFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteFile.ProtoReflect.Descriptor instead.
 func (*WriteFile) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{104}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{109}
 }
 
 func (x *WriteFile) GetPath() string {
@@ -11130,7 +11586,7 @@ type FileResponse struct {
 
 func (x *FileResponse) Reset() {
 	*x = FileResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[105]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[110]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11142,7 +11598,7 @@ func (x *FileResponse) String() string {
 func (*FileResponse) ProtoMessage() {}
 
 func (x *FileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[105]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[110]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11155,7 +11611,7 @@ func (x *FileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileResponse.ProtoReflect.Descriptor instead.
 func (*FileResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{105}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{110}
 }
 
 func (x *FileResponse) GetEntries() []*FileEntry {
@@ -11204,7 +11660,7 @@ type FileEntry struct {
 
 func (x *FileEntry) Reset() {
 	*x = FileEntry{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[106]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[111]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11216,7 +11672,7 @@ func (x *FileEntry) String() string {
 func (*FileEntry) ProtoMessage() {}
 
 func (x *FileEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[106]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[111]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11229,7 +11685,7 @@ func (x *FileEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileEntry.ProtoReflect.Descriptor instead.
 func (*FileEntry) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{106}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{111}
 }
 
 func (x *FileEntry) GetName() string {
@@ -11285,7 +11741,7 @@ type TerminalSize struct {
 
 func (x *TerminalSize) Reset() {
 	*x = TerminalSize{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[107]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[112]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11297,7 +11753,7 @@ func (x *TerminalSize) String() string {
 func (*TerminalSize) ProtoMessage() {}
 
 func (x *TerminalSize) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[107]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[112]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11310,7 +11766,7 @@ func (x *TerminalSize) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminalSize.ProtoReflect.Descriptor instead.
 func (*TerminalSize) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{107}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{112}
 }
 
 func (x *TerminalSize) GetCols() uint32 {
@@ -11342,7 +11798,7 @@ type TunnelRequest struct {
 
 func (x *TunnelRequest) Reset() {
 	*x = TunnelRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[108]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[113]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11354,7 +11810,7 @@ func (x *TunnelRequest) String() string {
 func (*TunnelRequest) ProtoMessage() {}
 
 func (x *TunnelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[108]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[113]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11367,7 +11823,7 @@ func (x *TunnelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TunnelRequest.ProtoReflect.Descriptor instead.
 func (*TunnelRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{108}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{113}
 }
 
 func (x *TunnelRequest) GetRequestId() string {
@@ -11404,7 +11860,7 @@ type TunnelResponse struct {
 
 func (x *TunnelResponse) Reset() {
 	*x = TunnelResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[109]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[114]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11416,7 +11872,7 @@ func (x *TunnelResponse) String() string {
 func (*TunnelResponse) ProtoMessage() {}
 
 func (x *TunnelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[109]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[114]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11429,7 +11885,7 @@ func (x *TunnelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TunnelResponse.ProtoReflect.Descriptor instead.
 func (*TunnelResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{109}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{114}
 }
 
 func (x *TunnelResponse) GetData() []byte {
@@ -11458,7 +11914,7 @@ type TunnelEnd struct {
 
 func (x *TunnelEnd) Reset() {
 	*x = TunnelEnd{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[110]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[115]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11470,7 +11926,7 @@ func (x *TunnelEnd) String() string {
 func (*TunnelEnd) ProtoMessage() {}
 
 func (x *TunnelEnd) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[110]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[115]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11483,7 +11939,7 @@ func (x *TunnelEnd) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TunnelEnd.ProtoReflect.Descriptor instead.
 func (*TunnelEnd) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{110}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{115}
 }
 
 func (x *TunnelEnd) GetExitCode() int32 {
@@ -11514,7 +11970,7 @@ type DatabaseSize struct {
 
 func (x *DatabaseSize) Reset() {
 	*x = DatabaseSize{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[111]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[116]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11526,7 +11982,7 @@ func (x *DatabaseSize) String() string {
 func (*DatabaseSize) ProtoMessage() {}
 
 func (x *DatabaseSize) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[111]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[116]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11539,7 +11995,7 @@ func (x *DatabaseSize) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DatabaseSize.ProtoReflect.Descriptor instead.
 func (*DatabaseSize) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{111}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{116}
 }
 
 func (x *DatabaseSize) GetName() string {
@@ -11576,7 +12032,7 @@ type ReadSiteLogResponse struct {
 
 func (x *ReadSiteLogResponse) Reset() {
 	*x = ReadSiteLogResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[112]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[117]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11588,7 +12044,7 @@ func (x *ReadSiteLogResponse) String() string {
 func (*ReadSiteLogResponse) ProtoMessage() {}
 
 func (x *ReadSiteLogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[112]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[117]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11601,7 +12057,7 @@ func (x *ReadSiteLogResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadSiteLogResponse.ProtoReflect.Descriptor instead.
 func (*ReadSiteLogResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{112}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{117}
 }
 
 func (x *ReadSiteLogResponse) GetLines() []string {
@@ -11649,7 +12105,7 @@ type DesiredState struct {
 
 func (x *DesiredState) Reset() {
 	*x = DesiredState{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[113]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[118]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11661,7 +12117,7 @@ func (x *DesiredState) String() string {
 func (*DesiredState) ProtoMessage() {}
 
 func (x *DesiredState) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[113]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[118]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11674,7 +12130,7 @@ func (x *DesiredState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesiredState.ProtoReflect.Descriptor instead.
 func (*DesiredState) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{113}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{118}
 }
 
 func (x *DesiredState) GetReplace() bool {
@@ -11751,7 +12207,7 @@ type DesiredObject struct {
 
 func (x *DesiredObject) Reset() {
 	*x = DesiredObject{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[114]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[119]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11763,7 +12219,7 @@ func (x *DesiredObject) String() string {
 func (*DesiredObject) ProtoMessage() {}
 
 func (x *DesiredObject) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[114]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[119]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11776,7 +12232,7 @@ func (x *DesiredObject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesiredObject.ProtoReflect.Descriptor instead.
 func (*DesiredObject) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{114}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{119}
 }
 
 func (x *DesiredObject) GetKind() string {
@@ -12087,7 +12543,7 @@ type FtpServerSpec struct {
 
 func (x *FtpServerSpec) Reset() {
 	*x = FtpServerSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[115]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[120]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12099,7 +12555,7 @@ func (x *FtpServerSpec) String() string {
 func (*FtpServerSpec) ProtoMessage() {}
 
 func (x *FtpServerSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[115]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[120]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12112,7 +12568,7 @@ func (x *FtpServerSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FtpServerSpec.ProtoReflect.Descriptor instead.
 func (*FtpServerSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{115}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{120}
 }
 
 func (x *FtpServerSpec) GetHost() string {
@@ -12140,7 +12596,7 @@ type VirusScannerSpec struct {
 
 func (x *VirusScannerSpec) Reset() {
 	*x = VirusScannerSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[116]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[121]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12152,7 +12608,7 @@ func (x *VirusScannerSpec) String() string {
 func (*VirusScannerSpec) ProtoMessage() {}
 
 func (x *VirusScannerSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[116]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[121]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12165,7 +12621,7 @@ func (x *VirusScannerSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VirusScannerSpec.ProtoReflect.Descriptor instead.
 func (*VirusScannerSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{116}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{121}
 }
 
 func (x *VirusScannerSpec) GetOn() bool {
@@ -12203,7 +12659,7 @@ type MailServerSpec struct {
 
 func (x *MailServerSpec) Reset() {
 	*x = MailServerSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[117]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[122]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12215,7 +12671,7 @@ func (x *MailServerSpec) String() string {
 func (*MailServerSpec) ProtoMessage() {}
 
 func (x *MailServerSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[117]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[122]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12228,7 +12684,7 @@ func (x *MailServerSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MailServerSpec.ProtoReflect.Descriptor instead.
 func (*MailServerSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{117}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{122}
 }
 
 func (x *MailServerSpec) GetHost() string {
@@ -12299,7 +12755,7 @@ type MailLetGo struct {
 
 func (x *MailLetGo) Reset() {
 	*x = MailLetGo{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[118]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[123]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12311,7 +12767,7 @@ func (x *MailLetGo) String() string {
 func (*MailLetGo) ProtoMessage() {}
 
 func (x *MailLetGo) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[118]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[123]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12324,7 +12780,7 @@ func (x *MailLetGo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MailLetGo.ProtoReflect.Descriptor instead.
 func (*MailLetGo) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{118}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{123}
 }
 
 func (x *MailLetGo) GetStopId() string {
@@ -12355,7 +12811,7 @@ type MailRelay struct {
 
 func (x *MailRelay) Reset() {
 	*x = MailRelay{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[119]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[124]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12367,7 +12823,7 @@ func (x *MailRelay) String() string {
 func (*MailRelay) ProtoMessage() {}
 
 func (x *MailRelay) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[119]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[124]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12380,7 +12836,7 @@ func (x *MailRelay) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MailRelay.ProtoReflect.Descriptor instead.
 func (*MailRelay) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{119}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{124}
 }
 
 func (x *MailRelay) GetHost() string {
@@ -12428,7 +12884,7 @@ type MailProject struct {
 
 func (x *MailProject) Reset() {
 	*x = MailProject{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[120]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[125]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12440,7 +12896,7 @@ func (x *MailProject) String() string {
 func (*MailProject) ProtoMessage() {}
 
 func (x *MailProject) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[120]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[125]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12453,7 +12909,7 @@ func (x *MailProject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MailProject.ProtoReflect.Descriptor instead.
 func (*MailProject) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{120}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{125}
 }
 
 func (x *MailProject) GetAccount() string {
@@ -12512,7 +12968,7 @@ type MailDomainSpec struct {
 
 func (x *MailDomainSpec) Reset() {
 	*x = MailDomainSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[121]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[126]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12524,7 +12980,7 @@ func (x *MailDomainSpec) String() string {
 func (*MailDomainSpec) ProtoMessage() {}
 
 func (x *MailDomainSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[121]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[126]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12537,7 +12993,7 @@ func (x *MailDomainSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MailDomainSpec.ProtoReflect.Descriptor instead.
 func (*MailDomainSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{121}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{126}
 }
 
 func (x *MailDomainSpec) GetName() string {
@@ -12631,7 +13087,7 @@ type MailboxSpec struct {
 
 func (x *MailboxSpec) Reset() {
 	*x = MailboxSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[122]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[127]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12643,7 +13099,7 @@ func (x *MailboxSpec) String() string {
 func (*MailboxSpec) ProtoMessage() {}
 
 func (x *MailboxSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[122]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[127]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12656,7 +13112,7 @@ func (x *MailboxSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MailboxSpec.ProtoReflect.Descriptor instead.
 func (*MailboxSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{122}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{127}
 }
 
 func (x *MailboxSpec) GetId() string {
@@ -12718,7 +13174,7 @@ type MailAddressSpec struct {
 
 func (x *MailAddressSpec) Reset() {
 	*x = MailAddressSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[123]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[128]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12730,7 +13186,7 @@ func (x *MailAddressSpec) String() string {
 func (*MailAddressSpec) ProtoMessage() {}
 
 func (x *MailAddressSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[123]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[128]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12743,7 +13199,7 @@ func (x *MailAddressSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MailAddressSpec.ProtoReflect.Descriptor instead.
 func (*MailAddressSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{123}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{128}
 }
 
 func (x *MailAddressSpec) GetName() string {
@@ -12779,7 +13235,7 @@ type ZoneSpec struct {
 
 func (x *ZoneSpec) Reset() {
 	*x = ZoneSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[124]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[129]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12791,7 +13247,7 @@ func (x *ZoneSpec) String() string {
 func (*ZoneSpec) ProtoMessage() {}
 
 func (x *ZoneSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[124]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[129]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12804,7 +13260,7 @@ func (x *ZoneSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ZoneSpec.ProtoReflect.Descriptor instead.
 func (*ZoneSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{124}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{129}
 }
 
 func (x *ZoneSpec) GetName() string {
@@ -12851,7 +13307,7 @@ type ZoneKey struct {
 
 func (x *ZoneKey) Reset() {
 	*x = ZoneKey{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[125]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[130]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12863,7 +13319,7 @@ func (x *ZoneKey) String() string {
 func (*ZoneKey) ProtoMessage() {}
 
 func (x *ZoneKey) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[125]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[130]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12876,7 +13332,7 @@ func (x *ZoneKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ZoneKey.ProtoReflect.Descriptor instead.
 func (*ZoneKey) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{125}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{130}
 }
 
 func (x *ZoneKey) GetDnskey() string {
@@ -12914,7 +13370,7 @@ type ZoneCopy struct {
 
 func (x *ZoneCopy) Reset() {
 	*x = ZoneCopy{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[126]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[131]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12926,7 +13382,7 @@ func (x *ZoneCopy) String() string {
 func (*ZoneCopy) ProtoMessage() {}
 
 func (x *ZoneCopy) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[126]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[131]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12939,7 +13395,7 @@ func (x *ZoneCopy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ZoneCopy.ProtoReflect.Descriptor instead.
 func (*ZoneCopy) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{126}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{131}
 }
 
 func (x *ZoneCopy) GetKeyName() string {
@@ -12978,7 +13434,7 @@ type ZoneRecords struct {
 
 func (x *ZoneRecords) Reset() {
 	*x = ZoneRecords{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[127]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[132]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12990,7 +13446,7 @@ func (x *ZoneRecords) String() string {
 func (*ZoneRecords) ProtoMessage() {}
 
 func (x *ZoneRecords) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[127]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[132]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13003,7 +13459,7 @@ func (x *ZoneRecords) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ZoneRecords.ProtoReflect.Descriptor instead.
 func (*ZoneRecords) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{127}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{132}
 }
 
 func (x *ZoneRecords) GetName() string {
@@ -13084,7 +13540,7 @@ type AccountSpec struct {
 
 func (x *AccountSpec) Reset() {
 	*x = AccountSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[128]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[133]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13096,7 +13552,7 @@ func (x *AccountSpec) String() string {
 func (*AccountSpec) ProtoMessage() {}
 
 func (x *AccountSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[128]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[133]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13109,7 +13565,7 @@ func (x *AccountSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccountSpec.ProtoReflect.Descriptor instead.
 func (*AccountSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{128}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{133}
 }
 
 func (x *AccountSpec) GetName() string {
@@ -13214,7 +13670,7 @@ type FtpAccountSpec struct {
 
 func (x *FtpAccountSpec) Reset() {
 	*x = FtpAccountSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[129]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[134]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13226,7 +13682,7 @@ func (x *FtpAccountSpec) String() string {
 func (*FtpAccountSpec) ProtoMessage() {}
 
 func (x *FtpAccountSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[129]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[134]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13239,7 +13695,7 @@ func (x *FtpAccountSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FtpAccountSpec.ProtoReflect.Descriptor instead.
 func (*FtpAccountSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{129}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{134}
 }
 
 func (x *FtpAccountSpec) GetId() string {
@@ -13292,7 +13748,7 @@ type SshKey struct {
 
 func (x *SshKey) Reset() {
 	*x = SshKey{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[130]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[135]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13304,7 +13760,7 @@ func (x *SshKey) String() string {
 func (*SshKey) ProtoMessage() {}
 
 func (x *SshKey) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[130]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[135]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13317,7 +13773,7 @@ func (x *SshKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SshKey.ProtoReflect.Descriptor instead.
 func (*SshKey) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{130}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{135}
 }
 
 func (x *SshKey) GetType() string {
@@ -13352,7 +13808,7 @@ type QuotasSpec struct {
 
 func (x *QuotasSpec) Reset() {
 	*x = QuotasSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[131]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[136]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13364,7 +13820,7 @@ func (x *QuotasSpec) String() string {
 func (*QuotasSpec) ProtoMessage() {}
 
 func (x *QuotasSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[131]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[136]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13377,7 +13833,7 @@ func (x *QuotasSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QuotasSpec.ProtoReflect.Descriptor instead.
 func (*QuotasSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{131}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{136}
 }
 
 func (x *QuotasSpec) GetOn() bool {
@@ -13397,7 +13853,7 @@ type RestartNodeRequest struct {
 
 func (x *RestartNodeRequest) Reset() {
 	*x = RestartNodeRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[132]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[137]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13409,7 +13865,7 @@ func (x *RestartNodeRequest) String() string {
 func (*RestartNodeRequest) ProtoMessage() {}
 
 func (x *RestartNodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[132]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[137]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13422,7 +13878,7 @@ func (x *RestartNodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestartNodeRequest.ProtoReflect.Descriptor instead.
 func (*RestartNodeRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{132}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{137}
 }
 
 type RestartNodeResponse struct {
@@ -13433,7 +13889,7 @@ type RestartNodeResponse struct {
 
 func (x *RestartNodeResponse) Reset() {
 	*x = RestartNodeResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[133]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[138]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13445,7 +13901,7 @@ func (x *RestartNodeResponse) String() string {
 func (*RestartNodeResponse) ProtoMessage() {}
 
 func (x *RestartNodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[133]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[138]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13458,7 +13914,7 @@ func (x *RestartNodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestartNodeResponse.ProtoReflect.Descriptor instead.
 func (*RestartNodeResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{133}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{138}
 }
 
 // VisitSiteRequest asks the node's own edge for the first page at a host name, as a visitor
@@ -13472,7 +13928,7 @@ type VisitSiteRequest struct {
 
 func (x *VisitSiteRequest) Reset() {
 	*x = VisitSiteRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[134]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[139]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13484,7 +13940,7 @@ func (x *VisitSiteRequest) String() string {
 func (*VisitSiteRequest) ProtoMessage() {}
 
 func (x *VisitSiteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[134]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[139]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13497,7 +13953,7 @@ func (x *VisitSiteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VisitSiteRequest.ProtoReflect.Descriptor instead.
 func (*VisitSiteRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{134}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{139}
 }
 
 func (x *VisitSiteRequest) GetHost() string {
@@ -13517,7 +13973,7 @@ type VisitSiteResponse struct {
 
 func (x *VisitSiteResponse) Reset() {
 	*x = VisitSiteResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[135]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[140]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13529,7 +13985,7 @@ func (x *VisitSiteResponse) String() string {
 func (*VisitSiteResponse) ProtoMessage() {}
 
 func (x *VisitSiteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[135]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[140]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13542,7 +13998,7 @@ func (x *VisitSiteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VisitSiteResponse.ProtoReflect.Descriptor instead.
 func (*VisitSiteResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{135}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{140}
 }
 
 func (x *VisitSiteResponse) GetProblem() string {
@@ -13571,7 +14027,7 @@ type CheckFilesRequest struct {
 
 func (x *CheckFilesRequest) Reset() {
 	*x = CheckFilesRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[136]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[141]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13583,7 +14039,7 @@ func (x *CheckFilesRequest) String() string {
 func (*CheckFilesRequest) ProtoMessage() {}
 
 func (x *CheckFilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[136]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[141]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13596,7 +14052,7 @@ func (x *CheckFilesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckFilesRequest.ProtoReflect.Descriptor instead.
 func (*CheckFilesRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{136}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{141}
 }
 
 func (x *CheckFilesRequest) GetLookId() string {
@@ -13676,7 +14132,7 @@ type FilePart struct {
 
 func (x *FilePart) Reset() {
 	*x = FilePart{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[137]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[142]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13688,7 +14144,7 @@ func (x *FilePart) String() string {
 func (*FilePart) ProtoMessage() {}
 
 func (x *FilePart) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[137]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[142]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13701,7 +14157,7 @@ func (x *FilePart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilePart.ProtoReflect.Descriptor instead.
 func (*FilePart) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{137}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{142}
 }
 
 func (x *FilePart) GetFile() uint32 {
@@ -13731,7 +14187,7 @@ type CheckFilesResponse struct {
 
 func (x *CheckFilesResponse) Reset() {
 	*x = CheckFilesResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[138]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[143]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13743,7 +14199,7 @@ func (x *CheckFilesResponse) String() string {
 func (*CheckFilesResponse) ProtoMessage() {}
 
 func (x *CheckFilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[138]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[143]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13756,7 +14212,7 @@ func (x *CheckFilesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckFilesResponse.ProtoReflect.Descriptor instead.
 func (*CheckFilesResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{138}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{143}
 }
 
 func (x *CheckFilesResponse) GetRunning() bool {
@@ -13791,7 +14247,7 @@ type FoundVirus struct {
 
 func (x *FoundVirus) Reset() {
 	*x = FoundVirus{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[139]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[144]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13803,7 +14259,7 @@ func (x *FoundVirus) String() string {
 func (*FoundVirus) ProtoMessage() {}
 
 func (x *FoundVirus) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[139]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[144]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13816,7 +14272,7 @@ func (x *FoundVirus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FoundVirus.ProtoReflect.Descriptor instead.
 func (*FoundVirus) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{139}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{144}
 }
 
 func (x *FoundVirus) GetFile() uint32 {
@@ -13846,7 +14302,7 @@ type PrepareForSitesRequest struct {
 
 func (x *PrepareForSitesRequest) Reset() {
 	*x = PrepareForSitesRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[140]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[145]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13858,7 +14314,7 @@ func (x *PrepareForSitesRequest) String() string {
 func (*PrepareForSitesRequest) ProtoMessage() {}
 
 func (x *PrepareForSitesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[140]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[145]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13871,7 +14327,7 @@ func (x *PrepareForSitesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrepareForSitesRequest.ProtoReflect.Descriptor instead.
 func (*PrepareForSitesRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{140}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{145}
 }
 
 func (x *PrepareForSitesRequest) GetPhpVersion() string {
@@ -13892,7 +14348,7 @@ type PrepareForSitesResponse struct {
 
 func (x *PrepareForSitesResponse) Reset() {
 	*x = PrepareForSitesResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[141]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[146]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13904,7 +14360,7 @@ func (x *PrepareForSitesResponse) String() string {
 func (*PrepareForSitesResponse) ProtoMessage() {}
 
 func (x *PrepareForSitesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[141]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[146]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13917,7 +14373,7 @@ func (x *PrepareForSitesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrepareForSitesResponse.ProtoReflect.Descriptor instead.
 func (*PrepareForSitesResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{141}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{146}
 }
 
 func (x *PrepareForSitesResponse) GetReady() bool {
@@ -13944,7 +14400,7 @@ type ReadSiteAttacksRequest struct {
 
 func (x *ReadSiteAttacksRequest) Reset() {
 	*x = ReadSiteAttacksRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[142]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[147]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13956,7 +14412,7 @@ func (x *ReadSiteAttacksRequest) String() string {
 func (*ReadSiteAttacksRequest) ProtoMessage() {}
 
 func (x *ReadSiteAttacksRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[142]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[147]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13969,7 +14425,7 @@ func (x *ReadSiteAttacksRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadSiteAttacksRequest.ProtoReflect.Descriptor instead.
 func (*ReadSiteAttacksRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{142}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{147}
 }
 
 func (x *ReadSiteAttacksRequest) GetSiteId() string {
@@ -13989,7 +14445,7 @@ type ReadSiteAttacksResponse struct {
 
 func (x *ReadSiteAttacksResponse) Reset() {
 	*x = ReadSiteAttacksResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[143]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[148]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14001,7 +14457,7 @@ func (x *ReadSiteAttacksResponse) String() string {
 func (*ReadSiteAttacksResponse) ProtoMessage() {}
 
 func (x *ReadSiteAttacksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[143]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[148]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14014,7 +14470,7 @@ func (x *ReadSiteAttacksResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadSiteAttacksResponse.ProtoReflect.Descriptor instead.
 func (*ReadSiteAttacksResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{143}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{148}
 }
 
 func (x *ReadSiteAttacksResponse) GetAttacks() []*SiteAttack {
@@ -14040,7 +14496,7 @@ type SiteAttack struct {
 
 func (x *SiteAttack) Reset() {
 	*x = SiteAttack{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[144]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[149]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14052,7 +14508,7 @@ func (x *SiteAttack) String() string {
 func (*SiteAttack) ProtoMessage() {}
 
 func (x *SiteAttack) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[144]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[149]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14065,7 +14521,7 @@ func (x *SiteAttack) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SiteAttack.ProtoReflect.Descriptor instead.
 func (*SiteAttack) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{144}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{149}
 }
 
 func (x *SiteAttack) GetAt() *timestamppb.Timestamp {
@@ -14128,7 +14584,7 @@ type SiteAttackSign struct {
 
 func (x *SiteAttackSign) Reset() {
 	*x = SiteAttackSign{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[145]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[150]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14140,7 +14596,7 @@ func (x *SiteAttackSign) String() string {
 func (*SiteAttackSign) ProtoMessage() {}
 
 func (x *SiteAttackSign) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[145]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[150]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14153,7 +14609,7 @@ func (x *SiteAttackSign) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SiteAttackSign.ProtoReflect.Descriptor instead.
 func (*SiteAttackSign) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{145}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{150}
 }
 
 func (x *SiteAttackSign) GetRule() uint32 {
@@ -14182,7 +14638,7 @@ type EmptyPageCacheRequest struct {
 
 func (x *EmptyPageCacheRequest) Reset() {
 	*x = EmptyPageCacheRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[146]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[151]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14194,7 +14650,7 @@ func (x *EmptyPageCacheRequest) String() string {
 func (*EmptyPageCacheRequest) ProtoMessage() {}
 
 func (x *EmptyPageCacheRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[146]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[151]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14207,7 +14663,7 @@ func (x *EmptyPageCacheRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EmptyPageCacheRequest.ProtoReflect.Descriptor instead.
 func (*EmptyPageCacheRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{146}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{151}
 }
 
 func (x *EmptyPageCacheRequest) GetSiteId() string {
@@ -14225,7 +14681,7 @@ type EmptyPageCacheResponse struct {
 
 func (x *EmptyPageCacheResponse) Reset() {
 	*x = EmptyPageCacheResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[147]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[152]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14237,7 +14693,7 @@ func (x *EmptyPageCacheResponse) String() string {
 func (*EmptyPageCacheResponse) ProtoMessage() {}
 
 func (x *EmptyPageCacheResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[147]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[152]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14250,7 +14706,7 @@ func (x *EmptyPageCacheResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EmptyPageCacheResponse.ProtoReflect.Descriptor instead.
 func (*EmptyPageCacheResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{147}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{152}
 }
 
 // FirewallSpec is what can be reached on the node from outside (ADR-0029,
@@ -14275,7 +14731,7 @@ type FirewallSpec struct {
 
 func (x *FirewallSpec) Reset() {
 	*x = FirewallSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[148]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[153]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14287,7 +14743,7 @@ func (x *FirewallSpec) String() string {
 func (*FirewallSpec) ProtoMessage() {}
 
 func (x *FirewallSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[148]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[153]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14300,7 +14756,7 @@ func (x *FirewallSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FirewallSpec.ProtoReflect.Descriptor instead.
 func (*FirewallSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{148}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{153}
 }
 
 func (x *FirewallSpec) GetOn() bool {
@@ -14352,7 +14808,7 @@ type GuardSpec struct {
 
 func (x *GuardSpec) Reset() {
 	*x = GuardSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[149]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[154]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14364,7 +14820,7 @@ func (x *GuardSpec) String() string {
 func (*GuardSpec) ProtoMessage() {}
 
 func (x *GuardSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[149]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[154]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14377,7 +14833,7 @@ func (x *GuardSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GuardSpec.ProtoReflect.Descriptor instead.
 func (*GuardSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{149}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{154}
 }
 
 func (x *GuardSpec) GetBans() []*GuardBan {
@@ -14406,7 +14862,7 @@ type GuardBan struct {
 
 func (x *GuardBan) Reset() {
 	*x = GuardBan{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[150]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[155]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14418,7 +14874,7 @@ func (x *GuardBan) String() string {
 func (*GuardBan) ProtoMessage() {}
 
 func (x *GuardBan) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[150]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[155]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14431,7 +14887,7 @@ func (x *GuardBan) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GuardBan.ProtoReflect.Descriptor instead.
 func (*GuardBan) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{150}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{155}
 }
 
 func (x *GuardBan) GetAddress() string {
@@ -14463,7 +14919,7 @@ type FirewallPort struct {
 
 func (x *FirewallPort) Reset() {
 	*x = FirewallPort{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[151]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[156]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14475,7 +14931,7 @@ func (x *FirewallPort) String() string {
 func (*FirewallPort) ProtoMessage() {}
 
 func (x *FirewallPort) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[151]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[156]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14488,7 +14944,7 @@ func (x *FirewallPort) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FirewallPort.ProtoReflect.Descriptor instead.
 func (*FirewallPort) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{151}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{156}
 }
 
 func (x *FirewallPort) GetPort() uint32 {
@@ -14532,7 +14988,7 @@ type TryFirewallRequest struct {
 
 func (x *TryFirewallRequest) Reset() {
 	*x = TryFirewallRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[152]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[157]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14544,7 +15000,7 @@ func (x *TryFirewallRequest) String() string {
 func (*TryFirewallRequest) ProtoMessage() {}
 
 func (x *TryFirewallRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[152]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[157]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14557,7 +15013,7 @@ func (x *TryFirewallRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TryFirewallRequest.ProtoReflect.Descriptor instead.
 func (*TryFirewallRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{152}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{157}
 }
 
 func (x *TryFirewallRequest) GetSpec() *FirewallSpec {
@@ -14582,7 +15038,7 @@ type TryFirewallResponse struct {
 
 func (x *TryFirewallResponse) Reset() {
 	*x = TryFirewallResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[153]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[158]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14594,7 +15050,7 @@ func (x *TryFirewallResponse) String() string {
 func (*TryFirewallResponse) ProtoMessage() {}
 
 func (x *TryFirewallResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[153]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[158]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14607,7 +15063,7 @@ func (x *TryFirewallResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TryFirewallResponse.ProtoReflect.Descriptor instead.
 func (*TryFirewallResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{153}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{158}
 }
 
 // EndFirewallTrialRequest has the node go back at once.
@@ -14619,7 +15075,7 @@ type EndFirewallTrialRequest struct {
 
 func (x *EndFirewallTrialRequest) Reset() {
 	*x = EndFirewallTrialRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[154]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[159]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14631,7 +15087,7 @@ func (x *EndFirewallTrialRequest) String() string {
 func (*EndFirewallTrialRequest) ProtoMessage() {}
 
 func (x *EndFirewallTrialRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[154]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[159]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14644,7 +15100,7 @@ func (x *EndFirewallTrialRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndFirewallTrialRequest.ProtoReflect.Descriptor instead.
 func (*EndFirewallTrialRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{154}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{159}
 }
 
 type EndFirewallTrialResponse struct {
@@ -14655,7 +15111,7 @@ type EndFirewallTrialResponse struct {
 
 func (x *EndFirewallTrialResponse) Reset() {
 	*x = EndFirewallTrialResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[155]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[160]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14667,7 +15123,7 @@ func (x *EndFirewallTrialResponse) String() string {
 func (*EndFirewallTrialResponse) ProtoMessage() {}
 
 func (x *EndFirewallTrialResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[155]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[160]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14680,7 +15136,7 @@ func (x *EndFirewallTrialResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndFirewallTrialResponse.ProtoReflect.Descriptor instead.
 func (*EndFirewallTrialResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{155}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{160}
 }
 
 // ReadListenersRequest asks which programs can be reached from outside, if no
@@ -14693,7 +15149,7 @@ type ReadListenersRequest struct {
 
 func (x *ReadListenersRequest) Reset() {
 	*x = ReadListenersRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[156]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[161]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14705,7 +15161,7 @@ func (x *ReadListenersRequest) String() string {
 func (*ReadListenersRequest) ProtoMessage() {}
 
 func (x *ReadListenersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[156]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[161]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14718,7 +15174,7 @@ func (x *ReadListenersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadListenersRequest.ProtoReflect.Descriptor instead.
 func (*ReadListenersRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{156}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{161}
 }
 
 type ReadListenersResponse struct {
@@ -14730,7 +15186,7 @@ type ReadListenersResponse struct {
 
 func (x *ReadListenersResponse) Reset() {
 	*x = ReadListenersResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[157]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[162]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14742,7 +15198,7 @@ func (x *ReadListenersResponse) String() string {
 func (*ReadListenersResponse) ProtoMessage() {}
 
 func (x *ReadListenersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[157]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[162]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14755,7 +15211,7 @@ func (x *ReadListenersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadListenersResponse.ProtoReflect.Descriptor instead.
 func (*ReadListenersResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{157}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{162}
 }
 
 func (x *ReadListenersResponse) GetListeners() []*v11.Listener {
@@ -14792,7 +15248,7 @@ type EdgeSpec struct {
 
 func (x *EdgeSpec) Reset() {
 	*x = EdgeSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[158]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[163]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14804,7 +15260,7 @@ func (x *EdgeSpec) String() string {
 func (*EdgeSpec) ProtoMessage() {}
 
 func (x *EdgeSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[158]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[163]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14817,7 +15273,7 @@ func (x *EdgeSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EdgeSpec.ProtoReflect.Descriptor instead.
 func (*EdgeSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{158}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{163}
 }
 
 func (x *EdgeSpec) GetAcmeEmail() string {
@@ -14905,7 +15361,7 @@ type SiteSpec struct {
 
 func (x *SiteSpec) Reset() {
 	*x = SiteSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[159]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[164]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14917,7 +15373,7 @@ func (x *SiteSpec) String() string {
 func (*SiteSpec) ProtoMessage() {}
 
 func (x *SiteSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[159]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[164]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14930,7 +15386,7 @@ func (x *SiteSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SiteSpec.ProtoReflect.Descriptor instead.
 func (*SiteSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{159}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{164}
 }
 
 func (x *SiteSpec) GetAccount() string {
@@ -15059,7 +15515,7 @@ type SiteCopySpec struct {
 
 func (x *SiteCopySpec) Reset() {
 	*x = SiteCopySpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[160]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[165]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15071,7 +15527,7 @@ func (x *SiteCopySpec) String() string {
 func (*SiteCopySpec) ProtoMessage() {}
 
 func (x *SiteCopySpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[160]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[165]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15084,7 +15540,7 @@ func (x *SiteCopySpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SiteCopySpec.ProtoReflect.Descriptor instead.
 func (*SiteCopySpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{160}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{165}
 }
 
 func (x *SiteCopySpec) GetOfSite() string {
@@ -15127,7 +15583,7 @@ type SiteRulesSpec struct {
 
 func (x *SiteRulesSpec) Reset() {
 	*x = SiteRulesSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[161]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[166]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15139,7 +15595,7 @@ func (x *SiteRulesSpec) String() string {
 func (*SiteRulesSpec) ProtoMessage() {}
 
 func (x *SiteRulesSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[161]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[166]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15152,7 +15608,7 @@ func (x *SiteRulesSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SiteRulesSpec.ProtoReflect.Descriptor instead.
 func (*SiteRulesSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{161}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{166}
 }
 
 func (x *SiteRulesSpec) GetRedirects() []*SiteRedirectSpec {
@@ -15222,7 +15678,7 @@ type SiteFilterExceptionSpec struct {
 
 func (x *SiteFilterExceptionSpec) Reset() {
 	*x = SiteFilterExceptionSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[162]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[167]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15234,7 +15690,7 @@ func (x *SiteFilterExceptionSpec) String() string {
 func (*SiteFilterExceptionSpec) ProtoMessage() {}
 
 func (x *SiteFilterExceptionSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[162]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[167]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15247,7 +15703,7 @@ func (x *SiteFilterExceptionSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SiteFilterExceptionSpec.ProtoReflect.Descriptor instead.
 func (*SiteFilterExceptionSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{162}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{167}
 }
 
 func (x *SiteFilterExceptionSpec) GetRule() uint32 {
@@ -15276,7 +15732,7 @@ type SiteRedirectSpec struct {
 
 func (x *SiteRedirectSpec) Reset() {
 	*x = SiteRedirectSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[163]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[168]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15288,7 +15744,7 @@ func (x *SiteRedirectSpec) String() string {
 func (*SiteRedirectSpec) ProtoMessage() {}
 
 func (x *SiteRedirectSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[163]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[168]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15301,7 +15757,7 @@ func (x *SiteRedirectSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SiteRedirectSpec.ProtoReflect.Descriptor instead.
 func (*SiteRedirectSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{163}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{168}
 }
 
 func (x *SiteRedirectSpec) GetFrom() string {
@@ -15339,7 +15795,7 @@ type SiteAccessSpec struct {
 
 func (x *SiteAccessSpec) Reset() {
 	*x = SiteAccessSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[164]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[169]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15351,7 +15807,7 @@ func (x *SiteAccessSpec) String() string {
 func (*SiteAccessSpec) ProtoMessage() {}
 
 func (x *SiteAccessSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[164]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[169]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15364,7 +15820,7 @@ func (x *SiteAccessSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SiteAccessSpec.ProtoReflect.Descriptor instead.
 func (*SiteAccessSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{164}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{169}
 }
 
 func (x *SiteAccessSpec) GetPath() string {
@@ -15407,7 +15863,7 @@ type SiteAccessUserSpec struct {
 
 func (x *SiteAccessUserSpec) Reset() {
 	*x = SiteAccessUserSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[165]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[170]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15419,7 +15875,7 @@ func (x *SiteAccessUserSpec) String() string {
 func (*SiteAccessUserSpec) ProtoMessage() {}
 
 func (x *SiteAccessUserSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[165]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[170]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15432,7 +15888,7 @@ func (x *SiteAccessUserSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SiteAccessUserSpec.ProtoReflect.Descriptor instead.
 func (*SiteAccessUserSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{165}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{170}
 }
 
 func (x *SiteAccessUserSpec) GetName() string {
@@ -15460,7 +15916,7 @@ type SiteHeaderSpec struct {
 
 func (x *SiteHeaderSpec) Reset() {
 	*x = SiteHeaderSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[166]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[171]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15472,7 +15928,7 @@ func (x *SiteHeaderSpec) String() string {
 func (*SiteHeaderSpec) ProtoMessage() {}
 
 func (x *SiteHeaderSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[166]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[171]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15485,7 +15941,7 @@ func (x *SiteHeaderSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SiteHeaderSpec.ProtoReflect.Descriptor instead.
 func (*SiteHeaderSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{166}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{171}
 }
 
 func (x *SiteHeaderSpec) GetName() string {
@@ -15515,7 +15971,7 @@ type SitePathRoute struct {
 
 func (x *SitePathRoute) Reset() {
 	*x = SitePathRoute{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[167]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[172]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15527,7 +15983,7 @@ func (x *SitePathRoute) String() string {
 func (*SitePathRoute) ProtoMessage() {}
 
 func (x *SitePathRoute) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[167]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[172]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15540,7 +15996,7 @@ func (x *SitePathRoute) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SitePathRoute.ProtoReflect.Descriptor instead.
 func (*SitePathRoute) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{167}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{172}
 }
 
 func (x *SitePathRoute) GetPrefix() string {
@@ -15572,7 +16028,7 @@ type PhpSpec struct {
 
 func (x *PhpSpec) Reset() {
 	*x = PhpSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[168]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[173]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15584,7 +16040,7 @@ func (x *PhpSpec) String() string {
 func (*PhpSpec) ProtoMessage() {}
 
 func (x *PhpSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[168]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[173]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15597,7 +16053,7 @@ func (x *PhpSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PhpSpec.ProtoReflect.Descriptor instead.
 func (*PhpSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{168}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{173}
 }
 
 func (x *PhpSpec) GetVersion() string {
@@ -15651,7 +16107,7 @@ type SiteDomain struct {
 
 func (x *SiteDomain) Reset() {
 	*x = SiteDomain{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[169]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[174]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15663,7 +16119,7 @@ func (x *SiteDomain) String() string {
 func (*SiteDomain) ProtoMessage() {}
 
 func (x *SiteDomain) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[169]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[174]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15676,7 +16132,7 @@ func (x *SiteDomain) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SiteDomain.ProtoReflect.Descriptor instead.
 func (*SiteDomain) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{169}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{174}
 }
 
 func (x *SiteDomain) GetName() string {
@@ -15718,7 +16174,7 @@ type DatabaseSpec struct {
 
 func (x *DatabaseSpec) Reset() {
 	*x = DatabaseSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[170]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[175]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15730,7 +16186,7 @@ func (x *DatabaseSpec) String() string {
 func (*DatabaseSpec) ProtoMessage() {}
 
 func (x *DatabaseSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[170]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[175]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15743,7 +16199,7 @@ func (x *DatabaseSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DatabaseSpec.ProtoReflect.Descriptor instead.
 func (*DatabaseSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{170}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{175}
 }
 
 func (x *DatabaseSpec) GetAccount() string {
@@ -15790,7 +16246,7 @@ type DatabaseUserSpec struct {
 
 func (x *DatabaseUserSpec) Reset() {
 	*x = DatabaseUserSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[171]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[176]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15802,7 +16258,7 @@ func (x *DatabaseUserSpec) String() string {
 func (*DatabaseUserSpec) ProtoMessage() {}
 
 func (x *DatabaseUserSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[171]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[176]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15815,7 +16271,7 @@ func (x *DatabaseUserSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DatabaseUserSpec.ProtoReflect.Descriptor instead.
 func (*DatabaseUserSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{171}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{176}
 }
 
 func (x *DatabaseUserSpec) GetAccount() string {
@@ -15874,7 +16330,7 @@ type DatabaseToolsSpec struct {
 
 func (x *DatabaseToolsSpec) Reset() {
 	*x = DatabaseToolsSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[172]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[177]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15886,7 +16342,7 @@ func (x *DatabaseToolsSpec) String() string {
 func (*DatabaseToolsSpec) ProtoMessage() {}
 
 func (x *DatabaseToolsSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[172]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[177]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15899,7 +16355,7 @@ func (x *DatabaseToolsSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DatabaseToolsSpec.ProtoReflect.Descriptor instead.
 func (*DatabaseToolsSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{172}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{177}
 }
 
 func (x *DatabaseToolsSpec) GetHost() string {
@@ -15951,7 +16407,7 @@ type ProcessSpec struct {
 
 func (x *ProcessSpec) Reset() {
 	*x = ProcessSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[173]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[178]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -15963,7 +16419,7 @@ func (x *ProcessSpec) String() string {
 func (*ProcessSpec) ProtoMessage() {}
 
 func (x *ProcessSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[173]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[178]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15976,7 +16432,7 @@ func (x *ProcessSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProcessSpec.ProtoReflect.Descriptor instead.
 func (*ProcessSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{173}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{178}
 }
 
 func (x *ProcessSpec) GetAccount() string {
@@ -16095,7 +16551,7 @@ type EnvironmentEntry struct {
 
 func (x *EnvironmentEntry) Reset() {
 	*x = EnvironmentEntry{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[174]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[179]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16107,7 +16563,7 @@ func (x *EnvironmentEntry) String() string {
 func (*EnvironmentEntry) ProtoMessage() {}
 
 func (x *EnvironmentEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[174]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[179]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16120,7 +16576,7 @@ func (x *EnvironmentEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnvironmentEntry.ProtoReflect.Descriptor instead.
 func (*EnvironmentEntry) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{174}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{179}
 }
 
 func (x *EnvironmentEntry) GetName() string {
@@ -16154,7 +16610,7 @@ type SealedValue struct {
 
 func (x *SealedValue) Reset() {
 	*x = SealedValue{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[175]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[180]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16166,7 +16622,7 @@ func (x *SealedValue) String() string {
 func (*SealedValue) ProtoMessage() {}
 
 func (x *SealedValue) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[175]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[180]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16179,7 +16635,7 @@ func (x *SealedValue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SealedValue.ProtoReflect.Descriptor instead.
 func (*SealedValue) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{175}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{180}
 }
 
 func (x *SealedValue) GetValue() string {
@@ -16236,7 +16692,7 @@ type AppInstallationSpec struct {
 
 func (x *AppInstallationSpec) Reset() {
 	*x = AppInstallationSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[176]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[181]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16248,7 +16704,7 @@ func (x *AppInstallationSpec) String() string {
 func (*AppInstallationSpec) ProtoMessage() {}
 
 func (x *AppInstallationSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[176]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[181]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16261,7 +16717,7 @@ func (x *AppInstallationSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppInstallationSpec.ProtoReflect.Descriptor instead.
 func (*AppInstallationSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{176}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{181}
 }
 
 func (x *AppInstallationSpec) GetAccount() string {
@@ -16393,7 +16849,7 @@ type WordPressInstallation struct {
 
 func (x *WordPressInstallation) Reset() {
 	*x = WordPressInstallation{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[177]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[182]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16405,7 +16861,7 @@ func (x *WordPressInstallation) String() string {
 func (*WordPressInstallation) ProtoMessage() {}
 
 func (x *WordPressInstallation) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[177]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[182]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16418,7 +16874,7 @@ func (x *WordPressInstallation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WordPressInstallation.ProtoReflect.Descriptor instead.
 func (*WordPressInstallation) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{177}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{182}
 }
 
 func (x *WordPressInstallation) GetTitle() string {
@@ -16468,7 +16924,7 @@ type WordPressCopy struct {
 
 func (x *WordPressCopy) Reset() {
 	*x = WordPressCopy{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[178]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[183]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16480,7 +16936,7 @@ func (x *WordPressCopy) String() string {
 func (*WordPressCopy) ProtoMessage() {}
 
 func (x *WordPressCopy) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[178]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[183]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16493,7 +16949,7 @@ func (x *WordPressCopy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WordPressCopy.ProtoReflect.Descriptor instead.
 func (*WordPressCopy) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{178}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{183}
 }
 
 func (x *WordPressCopy) GetOfSite() string {
@@ -16514,7 +16970,7 @@ type LaravelInstallation struct {
 
 func (x *LaravelInstallation) Reset() {
 	*x = LaravelInstallation{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[179]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[184]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16526,7 +16982,7 @@ func (x *LaravelInstallation) String() string {
 func (*LaravelInstallation) ProtoMessage() {}
 
 func (x *LaravelInstallation) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[179]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[184]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16539,7 +16995,7 @@ func (x *LaravelInstallation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LaravelInstallation.ProtoReflect.Descriptor instead.
 func (*LaravelInstallation) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{179}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{184}
 }
 
 // ContainerAppSpec is a container app of a project: the services of a
@@ -16575,7 +17031,7 @@ type ContainerAppSpec struct {
 
 func (x *ContainerAppSpec) Reset() {
 	*x = ContainerAppSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[180]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[185]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16587,7 +17043,7 @@ func (x *ContainerAppSpec) String() string {
 func (*ContainerAppSpec) ProtoMessage() {}
 
 func (x *ContainerAppSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[180]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[185]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16600,7 +17056,7 @@ func (x *ContainerAppSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContainerAppSpec.ProtoReflect.Descriptor instead.
 func (*ContainerAppSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{180}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{185}
 }
 
 func (x *ContainerAppSpec) GetAccount() string {
@@ -16727,7 +17183,7 @@ type ContainerServiceSpec struct {
 
 func (x *ContainerServiceSpec) Reset() {
 	*x = ContainerServiceSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[181]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[186]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16739,7 +17195,7 @@ func (x *ContainerServiceSpec) String() string {
 func (*ContainerServiceSpec) ProtoMessage() {}
 
 func (x *ContainerServiceSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[181]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[186]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16752,7 +17208,7 @@ func (x *ContainerServiceSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContainerServiceSpec.ProtoReflect.Descriptor instead.
 func (*ContainerServiceSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{181}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{186}
 }
 
 func (x *ContainerServiceSpec) GetName() string {
@@ -16926,7 +17382,7 @@ type StringList struct {
 
 func (x *StringList) Reset() {
 	*x = StringList{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[182]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[187]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16938,7 +17394,7 @@ func (x *StringList) String() string {
 func (*StringList) ProtoMessage() {}
 
 func (x *StringList) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[182]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[187]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16951,7 +17407,7 @@ func (x *StringList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StringList.ProtoReflect.Descriptor instead.
 func (*StringList) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{182}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{187}
 }
 
 func (x *StringList) GetValues() []string {
@@ -16974,7 +17430,7 @@ type ContainerVariable struct {
 
 func (x *ContainerVariable) Reset() {
 	*x = ContainerVariable{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[183]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[188]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -16986,7 +17442,7 @@ func (x *ContainerVariable) String() string {
 func (*ContainerVariable) ProtoMessage() {}
 
 func (x *ContainerVariable) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[183]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[188]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -16999,7 +17455,7 @@ func (x *ContainerVariable) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContainerVariable.ProtoReflect.Descriptor instead.
 func (*ContainerVariable) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{183}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{188}
 }
 
 func (x *ContainerVariable) GetName() string {
@@ -17029,7 +17485,7 @@ type ContainerPort struct {
 
 func (x *ContainerPort) Reset() {
 	*x = ContainerPort{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[184]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[189]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17041,7 +17497,7 @@ func (x *ContainerPort) String() string {
 func (*ContainerPort) ProtoMessage() {}
 
 func (x *ContainerPort) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[184]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[189]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17054,7 +17510,7 @@ func (x *ContainerPort) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContainerPort.ProtoReflect.Descriptor instead.
 func (*ContainerPort) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{184}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{189}
 }
 
 func (x *ContainerPort) GetContainerPort() uint32 {
@@ -17091,7 +17547,7 @@ type ContainerMount struct {
 
 func (x *ContainerMount) Reset() {
 	*x = ContainerMount{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[185]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[190]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17103,7 +17559,7 @@ func (x *ContainerMount) String() string {
 func (*ContainerMount) ProtoMessage() {}
 
 func (x *ContainerMount) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[185]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[190]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17116,7 +17572,7 @@ func (x *ContainerMount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContainerMount.ProtoReflect.Descriptor instead.
 func (*ContainerMount) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{185}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{190}
 }
 
 func (x *ContainerMount) GetKind() string {
@@ -17167,7 +17623,7 @@ type ContainerFile struct {
 
 func (x *ContainerFile) Reset() {
 	*x = ContainerFile{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[186]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[191]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17179,7 +17635,7 @@ func (x *ContainerFile) String() string {
 func (*ContainerFile) ProtoMessage() {}
 
 func (x *ContainerFile) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[186]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[191]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17192,7 +17648,7 @@ func (x *ContainerFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContainerFile.ProtoReflect.Descriptor instead.
 func (*ContainerFile) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{186}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{191}
 }
 
 func (x *ContainerFile) GetTarget() string {
@@ -17228,7 +17684,7 @@ type ContainerDependency struct {
 
 func (x *ContainerDependency) Reset() {
 	*x = ContainerDependency{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[187]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[192]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17240,7 +17696,7 @@ func (x *ContainerDependency) String() string {
 func (*ContainerDependency) ProtoMessage() {}
 
 func (x *ContainerDependency) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[187]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[192]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17253,7 +17709,7 @@ func (x *ContainerDependency) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContainerDependency.ProtoReflect.Descriptor instead.
 func (*ContainerDependency) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{187}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{192}
 }
 
 func (x *ContainerDependency) GetService() string {
@@ -17289,7 +17745,7 @@ type ContainerHealthCheck struct {
 
 func (x *ContainerHealthCheck) Reset() {
 	*x = ContainerHealthCheck{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[188]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[193]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17301,7 +17757,7 @@ func (x *ContainerHealthCheck) String() string {
 func (*ContainerHealthCheck) ProtoMessage() {}
 
 func (x *ContainerHealthCheck) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[188]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[193]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17314,7 +17770,7 @@ func (x *ContainerHealthCheck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContainerHealthCheck.ProtoReflect.Descriptor instead.
 func (*ContainerHealthCheck) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{188}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{193}
 }
 
 func (x *ContainerHealthCheck) GetTest() []string {
@@ -17372,7 +17828,7 @@ type RegistryLoginSpec struct {
 
 func (x *RegistryLoginSpec) Reset() {
 	*x = RegistryLoginSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[189]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[194]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17384,7 +17840,7 @@ func (x *RegistryLoginSpec) String() string {
 func (*RegistryLoginSpec) ProtoMessage() {}
 
 func (x *RegistryLoginSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[189]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[194]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17397,7 +17853,7 @@ func (x *RegistryLoginSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegistryLoginSpec.ProtoReflect.Descriptor instead.
 func (*RegistryLoginSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{189}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{194}
 }
 
 func (x *RegistryLoginSpec) GetServer() string {
@@ -17435,7 +17891,7 @@ type DatabaseGrantSpec struct {
 
 func (x *DatabaseGrantSpec) Reset() {
 	*x = DatabaseGrantSpec{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[190]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[195]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17447,7 +17903,7 @@ func (x *DatabaseGrantSpec) String() string {
 func (*DatabaseGrantSpec) ProtoMessage() {}
 
 func (x *DatabaseGrantSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[190]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[195]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17460,7 +17916,7 @@ func (x *DatabaseGrantSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DatabaseGrantSpec.ProtoReflect.Descriptor instead.
 func (*DatabaseGrantSpec) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{190}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{195}
 }
 
 func (x *DatabaseGrantSpec) GetDatabase() string {
@@ -17512,7 +17968,7 @@ type AccountLimits struct {
 
 func (x *AccountLimits) Reset() {
 	*x = AccountLimits{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[191]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[196]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17524,7 +17980,7 @@ func (x *AccountLimits) String() string {
 func (*AccountLimits) ProtoMessage() {}
 
 func (x *AccountLimits) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[191]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[196]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17537,7 +17993,7 @@ func (x *AccountLimits) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccountLimits.ProtoReflect.Descriptor instead.
 func (*AccountLimits) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{191}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{196}
 }
 
 func (x *AccountLimits) GetCpuPercent() uint32 {
@@ -17630,7 +18086,7 @@ type Welcome struct {
 
 func (x *Welcome) Reset() {
 	*x = Welcome{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[192]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[197]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17642,7 +18098,7 @@ func (x *Welcome) String() string {
 func (*Welcome) ProtoMessage() {}
 
 func (x *Welcome) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[192]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[197]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17655,7 +18111,7 @@ func (x *Welcome) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Welcome.ProtoReflect.Descriptor instead.
 func (*Welcome) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{192}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{197}
 }
 
 func (x *Welcome) GetNodeId() string {
@@ -17690,7 +18146,7 @@ type RenewCertificateRequest struct {
 
 func (x *RenewCertificateRequest) Reset() {
 	*x = RenewCertificateRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[193]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[198]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17702,7 +18158,7 @@ func (x *RenewCertificateRequest) String() string {
 func (*RenewCertificateRequest) ProtoMessage() {}
 
 func (x *RenewCertificateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[193]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[198]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17715,7 +18171,7 @@ func (x *RenewCertificateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewCertificateRequest.ProtoReflect.Descriptor instead.
 func (*RenewCertificateRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{193}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{198}
 }
 
 func (x *RenewCertificateRequest) GetCertificateRequest() []byte {
@@ -17736,7 +18192,7 @@ type RenewCertificateResponse struct {
 
 func (x *RenewCertificateResponse) Reset() {
 	*x = RenewCertificateResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[194]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[199]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17748,7 +18204,7 @@ func (x *RenewCertificateResponse) String() string {
 func (*RenewCertificateResponse) ProtoMessage() {}
 
 func (x *RenewCertificateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[194]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[199]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17761,7 +18217,7 @@ func (x *RenewCertificateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewCertificateResponse.ProtoReflect.Descriptor instead.
 func (*RenewCertificateResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{194}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{199}
 }
 
 func (x *RenewCertificateResponse) GetCertificate() []byte {
@@ -17785,7 +18241,7 @@ type BackupPlace struct {
 
 func (x *BackupPlace) Reset() {
 	*x = BackupPlace{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[195]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[200]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17797,7 +18253,7 @@ func (x *BackupPlace) String() string {
 func (*BackupPlace) ProtoMessage() {}
 
 func (x *BackupPlace) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[195]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[200]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17810,7 +18266,7 @@ func (x *BackupPlace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupPlace.ProtoReflect.Descriptor instead.
 func (*BackupPlace) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{195}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{200}
 }
 
 func (x *BackupPlace) GetPlace() isBackupPlace_Place {
@@ -17871,7 +18327,7 @@ type S3BackupPlace struct {
 
 func (x *S3BackupPlace) Reset() {
 	*x = S3BackupPlace{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[196]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[201]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17883,7 +18339,7 @@ func (x *S3BackupPlace) String() string {
 func (*S3BackupPlace) ProtoMessage() {}
 
 func (x *S3BackupPlace) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[196]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[201]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17896,7 +18352,7 @@ func (x *S3BackupPlace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use S3BackupPlace.ProtoReflect.Descriptor instead.
 func (*S3BackupPlace) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{196}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{201}
 }
 
 func (x *S3BackupPlace) GetEndpoint() string {
@@ -17946,7 +18402,7 @@ type TryBackupPlaceRequest struct {
 
 func (x *TryBackupPlaceRequest) Reset() {
 	*x = TryBackupPlaceRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[197]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[202]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -17958,7 +18414,7 @@ func (x *TryBackupPlaceRequest) String() string {
 func (*TryBackupPlaceRequest) ProtoMessage() {}
 
 func (x *TryBackupPlaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[197]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[202]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -17971,7 +18427,7 @@ func (x *TryBackupPlaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TryBackupPlaceRequest.ProtoReflect.Descriptor instead.
 func (*TryBackupPlaceRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{197}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{202}
 }
 
 func (x *TryBackupPlaceRequest) GetPlace() *BackupPlace {
@@ -17994,7 +18450,7 @@ type TryBackupPlaceResponse struct {
 
 func (x *TryBackupPlaceResponse) Reset() {
 	*x = TryBackupPlaceResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[198]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[203]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18006,7 +18462,7 @@ func (x *TryBackupPlaceResponse) String() string {
 func (*TryBackupPlaceResponse) ProtoMessage() {}
 
 func (x *TryBackupPlaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[198]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[203]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18019,7 +18475,7 @@ func (x *TryBackupPlaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TryBackupPlaceResponse.ProtoReflect.Descriptor instead.
 func (*TryBackupPlaceResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{198}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{203}
 }
 
 func (x *TryBackupPlaceResponse) GetSameDisk() bool {
@@ -18073,7 +18529,7 @@ type StartBackupRequest struct {
 
 func (x *StartBackupRequest) Reset() {
 	*x = StartBackupRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[199]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[204]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18085,7 +18541,7 @@ func (x *StartBackupRequest) String() string {
 func (*StartBackupRequest) ProtoMessage() {}
 
 func (x *StartBackupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[199]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[204]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18098,7 +18554,7 @@ func (x *StartBackupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartBackupRequest.ProtoReflect.Descriptor instead.
 func (*StartBackupRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{199}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{204}
 }
 
 func (x *StartBackupRequest) GetId() string {
@@ -18199,7 +18655,7 @@ type BackupRetention struct {
 
 func (x *BackupRetention) Reset() {
 	*x = BackupRetention{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[200]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[205]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18211,7 +18667,7 @@ func (x *BackupRetention) String() string {
 func (*BackupRetention) ProtoMessage() {}
 
 func (x *BackupRetention) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[200]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[205]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18224,7 +18680,7 @@ func (x *BackupRetention) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupRetention.ProtoReflect.Descriptor instead.
 func (*BackupRetention) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{200}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{205}
 }
 
 func (x *BackupRetention) GetDays() uint32 {
@@ -18256,7 +18712,7 @@ type StartBackupResponse struct {
 
 func (x *StartBackupResponse) Reset() {
 	*x = StartBackupResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[201]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[206]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18268,7 +18724,7 @@ func (x *StartBackupResponse) String() string {
 func (*StartBackupResponse) ProtoMessage() {}
 
 func (x *StartBackupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[201]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[206]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18281,7 +18737,7 @@ func (x *StartBackupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartBackupResponse.ProtoReflect.Descriptor instead.
 func (*StartBackupResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{201}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{206}
 }
 
 // StartOwnBackupRequest has the control plane's server back Innkeeper itself
@@ -18309,7 +18765,7 @@ type StartOwnBackupRequest struct {
 
 func (x *StartOwnBackupRequest) Reset() {
 	*x = StartOwnBackupRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[202]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[207]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18321,7 +18777,7 @@ func (x *StartOwnBackupRequest) String() string {
 func (*StartOwnBackupRequest) ProtoMessage() {}
 
 func (x *StartOwnBackupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[202]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[207]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18334,7 +18790,7 @@ func (x *StartOwnBackupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartOwnBackupRequest.ProtoReflect.Descriptor instead.
 func (*StartOwnBackupRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{202}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{207}
 }
 
 func (x *StartOwnBackupRequest) GetId() string {
@@ -18406,7 +18862,7 @@ type ReadBackupRequest struct {
 
 func (x *ReadBackupRequest) Reset() {
 	*x = ReadBackupRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[203]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[208]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18418,7 +18874,7 @@ func (x *ReadBackupRequest) String() string {
 func (*ReadBackupRequest) ProtoMessage() {}
 
 func (x *ReadBackupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[203]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[208]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18431,7 +18887,7 @@ func (x *ReadBackupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadBackupRequest.ProtoReflect.Descriptor instead.
 func (*ReadBackupRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{203}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{208}
 }
 
 func (x *ReadBackupRequest) GetId() string {
@@ -18458,7 +18914,7 @@ type ReadBackupResponse struct {
 
 func (x *ReadBackupResponse) Reset() {
 	*x = ReadBackupResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[204]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[209]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18470,7 +18926,7 @@ func (x *ReadBackupResponse) String() string {
 func (*ReadBackupResponse) ProtoMessage() {}
 
 func (x *ReadBackupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[204]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[209]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18483,7 +18939,7 @@ func (x *ReadBackupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadBackupResponse.ProtoReflect.Descriptor instead.
 func (*ReadBackupResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{204}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{209}
 }
 
 func (x *ReadBackupResponse) GetResult() *BackupResult {
@@ -18530,7 +18986,7 @@ type BackupResult struct {
 
 func (x *BackupResult) Reset() {
 	*x = BackupResult{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[205]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[210]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18542,7 +18998,7 @@ func (x *BackupResult) String() string {
 func (*BackupResult) ProtoMessage() {}
 
 func (x *BackupResult) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[205]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[210]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18555,7 +19011,7 @@ func (x *BackupResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupResult.ProtoReflect.Descriptor instead.
 func (*BackupResult) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{205}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{210}
 }
 
 func (x *BackupResult) GetProblem() string {
@@ -18658,7 +19114,7 @@ type SnapshotList struct {
 
 func (x *SnapshotList) Reset() {
 	*x = SnapshotList{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[206]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[211]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18670,7 +19126,7 @@ func (x *SnapshotList) String() string {
 func (*SnapshotList) ProtoMessage() {}
 
 func (x *SnapshotList) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[206]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[211]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18683,7 +19139,7 @@ func (x *SnapshotList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SnapshotList.ProtoReflect.Descriptor instead.
 func (*SnapshotList) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{206}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{211}
 }
 
 func (x *SnapshotList) GetIds() []string {
@@ -18710,7 +19166,7 @@ type BackupSource struct {
 
 func (x *BackupSource) Reset() {
 	*x = BackupSource{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[207]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[212]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18722,7 +19178,7 @@ func (x *BackupSource) String() string {
 func (*BackupSource) ProtoMessage() {}
 
 func (x *BackupSource) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[207]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[212]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18735,7 +19191,7 @@ func (x *BackupSource) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupSource.ProtoReflect.Descriptor instead.
 func (*BackupSource) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{207}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{212}
 }
 
 func (x *BackupSource) GetAccount() string {
@@ -18792,7 +19248,7 @@ type ListBackupFilesRequest struct {
 
 func (x *ListBackupFilesRequest) Reset() {
 	*x = ListBackupFilesRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[208]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[213]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18804,7 +19260,7 @@ func (x *ListBackupFilesRequest) String() string {
 func (*ListBackupFilesRequest) ProtoMessage() {}
 
 func (x *ListBackupFilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[208]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[213]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18817,7 +19273,7 @@ func (x *ListBackupFilesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBackupFilesRequest.ProtoReflect.Descriptor instead.
 func (*ListBackupFilesRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{208}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{213}
 }
 
 func (x *ListBackupFilesRequest) GetSource() *BackupSource {
@@ -18859,7 +19315,7 @@ type ListBackupFilesResponse struct {
 
 func (x *ListBackupFilesResponse) Reset() {
 	*x = ListBackupFilesResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[209]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[214]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18871,7 +19327,7 @@ func (x *ListBackupFilesResponse) String() string {
 func (*ListBackupFilesResponse) ProtoMessage() {}
 
 func (x *ListBackupFilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[209]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[214]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18884,7 +19340,7 @@ func (x *ListBackupFilesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBackupFilesResponse.ProtoReflect.Descriptor instead.
 func (*ListBackupFilesResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{209}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{214}
 }
 
 func (x *ListBackupFilesResponse) GetFiles() []*BackupFile {
@@ -18916,7 +19372,7 @@ type BackupFile struct {
 
 func (x *BackupFile) Reset() {
 	*x = BackupFile{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[210]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[215]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18928,7 +19384,7 @@ func (x *BackupFile) String() string {
 func (*BackupFile) ProtoMessage() {}
 
 func (x *BackupFile) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[210]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[215]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18941,7 +19397,7 @@ func (x *BackupFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupFile.ProtoReflect.Descriptor instead.
 func (*BackupFile) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{210}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{215}
 }
 
 func (x *BackupFile) GetPath() string {
@@ -18983,7 +19439,7 @@ type ListBackupMailboxesRequest struct {
 
 func (x *ListBackupMailboxesRequest) Reset() {
 	*x = ListBackupMailboxesRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[211]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[216]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18995,7 +19451,7 @@ func (x *ListBackupMailboxesRequest) String() string {
 func (*ListBackupMailboxesRequest) ProtoMessage() {}
 
 func (x *ListBackupMailboxesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[211]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[216]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19008,7 +19464,7 @@ func (x *ListBackupMailboxesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBackupMailboxesRequest.ProtoReflect.Descriptor instead.
 func (*ListBackupMailboxesRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{211}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{216}
 }
 
 func (x *ListBackupMailboxesRequest) GetSource() *BackupSource {
@@ -19028,7 +19484,7 @@ type ListBackupMailboxesResponse struct {
 
 func (x *ListBackupMailboxesResponse) Reset() {
 	*x = ListBackupMailboxesResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[212]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[217]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19040,7 +19496,7 @@ func (x *ListBackupMailboxesResponse) String() string {
 func (*ListBackupMailboxesResponse) ProtoMessage() {}
 
 func (x *ListBackupMailboxesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[212]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[217]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19053,7 +19509,7 @@ func (x *ListBackupMailboxesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBackupMailboxesResponse.ProtoReflect.Descriptor instead.
 func (*ListBackupMailboxesResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{212}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{217}
 }
 
 func (x *ListBackupMailboxesResponse) GetMailboxes() []*BackupMailbox {
@@ -19079,7 +19535,7 @@ type BackupMailbox struct {
 
 func (x *BackupMailbox) Reset() {
 	*x = BackupMailbox{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[213]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[218]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19091,7 +19547,7 @@ func (x *BackupMailbox) String() string {
 func (*BackupMailbox) ProtoMessage() {}
 
 func (x *BackupMailbox) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[213]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[218]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19104,7 +19560,7 @@ func (x *BackupMailbox) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupMailbox.ProtoReflect.Descriptor instead.
 func (*BackupMailbox) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{213}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{218}
 }
 
 func (x *BackupMailbox) GetAddress() string {
@@ -19147,7 +19603,7 @@ type BackupMailFolder struct {
 
 func (x *BackupMailFolder) Reset() {
 	*x = BackupMailFolder{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[214]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[219]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19159,7 +19615,7 @@ func (x *BackupMailFolder) String() string {
 func (*BackupMailFolder) ProtoMessage() {}
 
 func (x *BackupMailFolder) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[214]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[219]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19172,7 +19628,7 @@ func (x *BackupMailFolder) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupMailFolder.ProtoReflect.Descriptor instead.
 func (*BackupMailFolder) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{214}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{219}
 }
 
 func (x *BackupMailFolder) GetName() string {
@@ -19225,7 +19681,7 @@ type StartRestoreRequest struct {
 
 func (x *StartRestoreRequest) Reset() {
 	*x = StartRestoreRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[215]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[220]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19237,7 +19693,7 @@ func (x *StartRestoreRequest) String() string {
 func (*StartRestoreRequest) ProtoMessage() {}
 
 func (x *StartRestoreRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[215]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[220]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19250,7 +19706,7 @@ func (x *StartRestoreRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartRestoreRequest.ProtoReflect.Descriptor instead.
 func (*StartRestoreRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{215}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{220}
 }
 
 func (x *StartRestoreRequest) GetId() string {
@@ -19304,7 +19760,7 @@ type RestoreItem struct {
 
 func (x *RestoreItem) Reset() {
 	*x = RestoreItem{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[216]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[221]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19316,7 +19772,7 @@ func (x *RestoreItem) String() string {
 func (*RestoreItem) ProtoMessage() {}
 
 func (x *RestoreItem) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[216]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[221]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19329,7 +19785,7 @@ func (x *RestoreItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreItem.ProtoReflect.Descriptor instead.
 func (*RestoreItem) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{216}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{221}
 }
 
 func (x *RestoreItem) GetItem() isRestoreItem_Item {
@@ -19424,7 +19880,7 @@ type RestoreMailbox struct {
 
 func (x *RestoreMailbox) Reset() {
 	*x = RestoreMailbox{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[217]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[222]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19436,7 +19892,7 @@ func (x *RestoreMailbox) String() string {
 func (*RestoreMailbox) ProtoMessage() {}
 
 func (x *RestoreMailbox) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[217]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[222]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19449,7 +19905,7 @@ func (x *RestoreMailbox) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreMailbox.ProtoReflect.Descriptor instead.
 func (*RestoreMailbox) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{217}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{222}
 }
 
 func (x *RestoreMailbox) GetAddress() string {
@@ -19488,7 +19944,7 @@ type RestoreDatabase struct {
 
 func (x *RestoreDatabase) Reset() {
 	*x = RestoreDatabase{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[218]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[223]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19500,7 +19956,7 @@ func (x *RestoreDatabase) String() string {
 func (*RestoreDatabase) ProtoMessage() {}
 
 func (x *RestoreDatabase) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[218]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[223]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19513,7 +19969,7 @@ func (x *RestoreDatabase) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreDatabase.ProtoReflect.Descriptor instead.
 func (*RestoreDatabase) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{218}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{223}
 }
 
 func (x *RestoreDatabase) GetEngine() string {
@@ -19545,7 +20001,7 @@ type StartRestoreResponse struct {
 
 func (x *StartRestoreResponse) Reset() {
 	*x = StartRestoreResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[219]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[224]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19557,7 +20013,7 @@ func (x *StartRestoreResponse) String() string {
 func (*StartRestoreResponse) ProtoMessage() {}
 
 func (x *StartRestoreResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[219]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[224]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19570,7 +20026,7 @@ func (x *StartRestoreResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartRestoreResponse.ProtoReflect.Descriptor instead.
 func (*StartRestoreResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{219}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{224}
 }
 
 // ReadRestoreRequest asks how a restore does. The answer is NOT_FOUND if the
@@ -19585,7 +20041,7 @@ type ReadRestoreRequest struct {
 
 func (x *ReadRestoreRequest) Reset() {
 	*x = ReadRestoreRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[220]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[225]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19597,7 +20053,7 @@ func (x *ReadRestoreRequest) String() string {
 func (*ReadRestoreRequest) ProtoMessage() {}
 
 func (x *ReadRestoreRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[220]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[225]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19610,7 +20066,7 @@ func (x *ReadRestoreRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadRestoreRequest.ProtoReflect.Descriptor instead.
 func (*ReadRestoreRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{220}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{225}
 }
 
 func (x *ReadRestoreRequest) GetId() string {
@@ -19637,7 +20093,7 @@ type ReadRestoreResponse struct {
 
 func (x *ReadRestoreResponse) Reset() {
 	*x = ReadRestoreResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[221]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[226]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19649,7 +20105,7 @@ func (x *ReadRestoreResponse) String() string {
 func (*ReadRestoreResponse) ProtoMessage() {}
 
 func (x *ReadRestoreResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[221]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[226]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19662,7 +20118,7 @@ func (x *ReadRestoreResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadRestoreResponse.ProtoReflect.Descriptor instead.
 func (*ReadRestoreResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{221}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{226}
 }
 
 func (x *ReadRestoreResponse) GetResult() *RestoreResult {
@@ -19691,7 +20147,7 @@ type RestoreResult struct {
 
 func (x *RestoreResult) Reset() {
 	*x = RestoreResult{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[222]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[227]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19703,7 +20159,7 @@ func (x *RestoreResult) String() string {
 func (*RestoreResult) ProtoMessage() {}
 
 func (x *RestoreResult) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[222]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[227]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19716,7 +20172,7 @@ func (x *RestoreResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreResult.ProtoReflect.Descriptor instead.
 func (*RestoreResult) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{222}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{227}
 }
 
 func (x *RestoreResult) GetProblem() string {
@@ -19760,7 +20216,7 @@ type DeleteRepositoryRequest struct {
 
 func (x *DeleteRepositoryRequest) Reset() {
 	*x = DeleteRepositoryRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[223]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[228]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19772,7 +20228,7 @@ func (x *DeleteRepositoryRequest) String() string {
 func (*DeleteRepositoryRequest) ProtoMessage() {}
 
 func (x *DeleteRepositoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[223]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[228]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19785,7 +20241,7 @@ func (x *DeleteRepositoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRepositoryRequest.ProtoReflect.Descriptor instead.
 func (*DeleteRepositoryRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{223}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{228}
 }
 
 func (x *DeleteRepositoryRequest) GetPlace() *BackupPlace {
@@ -19812,7 +20268,7 @@ type DeleteRepositoryResponse struct {
 
 func (x *DeleteRepositoryResponse) Reset() {
 	*x = DeleteRepositoryResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[224]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[229]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19824,7 +20280,7 @@ func (x *DeleteRepositoryResponse) String() string {
 func (*DeleteRepositoryResponse) ProtoMessage() {}
 
 func (x *DeleteRepositoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[224]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[229]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19837,7 +20293,7 @@ func (x *DeleteRepositoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRepositoryResponse.ProtoReflect.Descriptor instead.
 func (*DeleteRepositoryResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{224}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{229}
 }
 
 func (x *DeleteRepositoryResponse) GetMore() bool {
@@ -19867,7 +20323,7 @@ type DownloadBackupRequest struct {
 
 func (x *DownloadBackupRequest) Reset() {
 	*x = DownloadBackupRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[225]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[230]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19879,7 +20335,7 @@ func (x *DownloadBackupRequest) String() string {
 func (*DownloadBackupRequest) ProtoMessage() {}
 
 func (x *DownloadBackupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[225]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[230]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19892,7 +20348,7 @@ func (x *DownloadBackupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DownloadBackupRequest.ProtoReflect.Descriptor instead.
 func (*DownloadBackupRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{225}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{230}
 }
 
 func (x *DownloadBackupRequest) GetSource() *BackupSource {
@@ -19991,7 +20447,7 @@ type AllOfBackup struct {
 
 func (x *AllOfBackup) Reset() {
 	*x = AllOfBackup{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[226]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[231]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20003,7 +20459,7 @@ func (x *AllOfBackup) String() string {
 func (*AllOfBackup) ProtoMessage() {}
 
 func (x *AllOfBackup) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[226]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[231]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20016,7 +20472,7 @@ func (x *AllOfBackup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AllOfBackup.ProtoReflect.Descriptor instead.
 func (*AllOfBackup) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{226}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{231}
 }
 
 func (x *AllOfBackup) GetTexts() []*TextFile {
@@ -20037,7 +20493,7 @@ type TextFile struct {
 
 func (x *TextFile) Reset() {
 	*x = TextFile{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[227]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[232]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20049,7 +20505,7 @@ func (x *TextFile) String() string {
 func (*TextFile) ProtoMessage() {}
 
 func (x *TextFile) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[227]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[232]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20062,7 +20518,7 @@ func (x *TextFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TextFile.ProtoReflect.Descriptor instead.
 func (*TextFile) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{227}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{232}
 }
 
 func (x *TextFile) GetName() string {
@@ -20091,7 +20547,7 @@ type BackupDatabase struct {
 
 func (x *BackupDatabase) Reset() {
 	*x = BackupDatabase{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[228]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[233]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20103,7 +20559,7 @@ func (x *BackupDatabase) String() string {
 func (*BackupDatabase) ProtoMessage() {}
 
 func (x *BackupDatabase) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[228]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[233]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20116,7 +20572,7 @@ func (x *BackupDatabase) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupDatabase.ProtoReflect.Descriptor instead.
 func (*BackupDatabase) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{228}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{233}
 }
 
 func (x *BackupDatabase) GetEngine() string {
@@ -20145,7 +20601,7 @@ type DownloadBackupResponse struct {
 
 func (x *DownloadBackupResponse) Reset() {
 	*x = DownloadBackupResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[229]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[234]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20157,7 +20613,7 @@ func (x *DownloadBackupResponse) String() string {
 func (*DownloadBackupResponse) ProtoMessage() {}
 
 func (x *DownloadBackupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[229]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[234]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20170,7 +20626,7 @@ func (x *DownloadBackupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DownloadBackupResponse.ProtoReflect.Descriptor instead.
 func (*DownloadBackupResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{229}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{234}
 }
 
 func (x *DownloadBackupResponse) GetType() BackupFileType {
@@ -20201,7 +20657,7 @@ type StartUpdateRequest struct {
 
 func (x *StartUpdateRequest) Reset() {
 	*x = StartUpdateRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[230]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[235]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20213,7 +20669,7 @@ func (x *StartUpdateRequest) String() string {
 func (*StartUpdateRequest) ProtoMessage() {}
 
 func (x *StartUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[230]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[235]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20226,7 +20682,7 @@ func (x *StartUpdateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartUpdateRequest.ProtoReflect.Descriptor instead.
 func (*StartUpdateRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{230}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{235}
 }
 
 func (x *StartUpdateRequest) GetVersion() string {
@@ -20244,7 +20700,7 @@ type StartUpdateResponse struct {
 
 func (x *StartUpdateResponse) Reset() {
 	*x = StartUpdateResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[231]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[236]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20256,7 +20712,7 @@ func (x *StartUpdateResponse) String() string {
 func (*StartUpdateResponse) ProtoMessage() {}
 
 func (x *StartUpdateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[231]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[236]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20269,7 +20725,7 @@ func (x *StartUpdateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartUpdateResponse.ProtoReflect.Descriptor instead.
 func (*StartUpdateResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{231}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{236}
 }
 
 // ReadUpdateRequest asks for the node's last update.
@@ -20281,7 +20737,7 @@ type ReadUpdateRequest struct {
 
 func (x *ReadUpdateRequest) Reset() {
 	*x = ReadUpdateRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[232]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[237]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20293,7 +20749,7 @@ func (x *ReadUpdateRequest) String() string {
 func (*ReadUpdateRequest) ProtoMessage() {}
 
 func (x *ReadUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[232]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[237]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20306,7 +20762,7 @@ func (x *ReadUpdateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadUpdateRequest.ProtoReflect.Descriptor instead.
 func (*ReadUpdateRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{232}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{237}
 }
 
 type ReadUpdateResponse struct {
@@ -20319,7 +20775,7 @@ type ReadUpdateResponse struct {
 
 func (x *ReadUpdateResponse) Reset() {
 	*x = ReadUpdateResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[233]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[238]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20331,7 +20787,7 @@ func (x *ReadUpdateResponse) String() string {
 func (*ReadUpdateResponse) ProtoMessage() {}
 
 func (x *ReadUpdateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[233]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[238]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20344,7 +20800,7 @@ func (x *ReadUpdateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadUpdateResponse.ProtoReflect.Descriptor instead.
 func (*ReadUpdateResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{233}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{238}
 }
 
 func (x *ReadUpdateResponse) GetUpdate() *Update {
@@ -20373,7 +20829,7 @@ type Update struct {
 
 func (x *Update) Reset() {
 	*x = Update{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[234]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[239]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20385,7 +20841,7 @@ func (x *Update) String() string {
 func (*Update) ProtoMessage() {}
 
 func (x *Update) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[234]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[239]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20398,7 +20854,7 @@ func (x *Update) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Update.ProtoReflect.Descriptor instead.
 func (*Update) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{234}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{239}
 }
 
 func (x *Update) GetVersion() string {
@@ -20465,7 +20921,7 @@ type ListMessagesRequest struct {
 
 func (x *ListMessagesRequest) Reset() {
 	*x = ListMessagesRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[235]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[240]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20477,7 +20933,7 @@ func (x *ListMessagesRequest) String() string {
 func (*ListMessagesRequest) ProtoMessage() {}
 
 func (x *ListMessagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[235]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[240]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20490,7 +20946,7 @@ func (x *ListMessagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMessagesRequest.ProtoReflect.Descriptor instead.
 func (*ListMessagesRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{235}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{240}
 }
 
 func (x *ListMessagesRequest) GetAccount() string {
@@ -20526,7 +20982,7 @@ type ListMessagesResponse struct {
 
 func (x *ListMessagesResponse) Reset() {
 	*x = ListMessagesResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[236]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[241]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20538,7 +20994,7 @@ func (x *ListMessagesResponse) String() string {
 func (*ListMessagesResponse) ProtoMessage() {}
 
 func (x *ListMessagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[236]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[241]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20551,7 +21007,7 @@ func (x *ListMessagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMessagesResponse.ProtoReflect.Descriptor instead.
 func (*ListMessagesResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{236}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{241}
 }
 
 func (x *ListMessagesResponse) GetMessages() []*MailMessage {
@@ -20593,7 +21049,7 @@ type MailMessage struct {
 
 func (x *MailMessage) Reset() {
 	*x = MailMessage{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[237]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[242]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20605,7 +21061,7 @@ func (x *MailMessage) String() string {
 func (*MailMessage) ProtoMessage() {}
 
 func (x *MailMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[237]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[242]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20618,7 +21074,7 @@ func (x *MailMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MailMessage.ProtoReflect.Descriptor instead.
 func (*MailMessage) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{237}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{242}
 }
 
 func (x *MailMessage) GetId() string {
@@ -20700,7 +21156,7 @@ type ListMailQueueRequest struct {
 
 func (x *ListMailQueueRequest) Reset() {
 	*x = ListMailQueueRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[238]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[243]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20712,7 +21168,7 @@ func (x *ListMailQueueRequest) String() string {
 func (*ListMailQueueRequest) ProtoMessage() {}
 
 func (x *ListMailQueueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[238]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[243]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20725,7 +21181,7 @@ func (x *ListMailQueueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMailQueueRequest.ProtoReflect.Descriptor instead.
 func (*ListMailQueueRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{238}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{243}
 }
 
 type ListMailQueueResponse struct {
@@ -20740,7 +21196,7 @@ type ListMailQueueResponse struct {
 
 func (x *ListMailQueueResponse) Reset() {
 	*x = ListMailQueueResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[239]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[244]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20752,7 +21208,7 @@ func (x *ListMailQueueResponse) String() string {
 func (*ListMailQueueResponse) ProtoMessage() {}
 
 func (x *ListMailQueueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[239]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[244]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20765,7 +21221,7 @@ func (x *ListMailQueueResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMailQueueResponse.ProtoReflect.Descriptor instead.
 func (*ListMailQueueResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{239}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{244}
 }
 
 func (x *ListMailQueueResponse) GetMessages() []*QueuedMessage {
@@ -20799,7 +21255,7 @@ type QueuedMessage struct {
 
 func (x *QueuedMessage) Reset() {
 	*x = QueuedMessage{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[240]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[245]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20811,7 +21267,7 @@ func (x *QueuedMessage) String() string {
 func (*QueuedMessage) ProtoMessage() {}
 
 func (x *QueuedMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[240]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[245]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20824,7 +21280,7 @@ func (x *QueuedMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueuedMessage.ProtoReflect.Descriptor instead.
 func (*QueuedMessage) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{240}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{245}
 }
 
 func (x *QueuedMessage) GetId() string {
@@ -20889,7 +21345,7 @@ type ChangeMailQueueRequest struct {
 
 func (x *ChangeMailQueueRequest) Reset() {
 	*x = ChangeMailQueueRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[241]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[246]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20901,7 +21357,7 @@ func (x *ChangeMailQueueRequest) String() string {
 func (*ChangeMailQueueRequest) ProtoMessage() {}
 
 func (x *ChangeMailQueueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[241]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[246]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20914,7 +21370,7 @@ func (x *ChangeMailQueueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeMailQueueRequest.ProtoReflect.Descriptor instead.
 func (*ChangeMailQueueRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{241}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{246}
 }
 
 func (x *ChangeMailQueueRequest) GetIds() []string {
@@ -20946,7 +21402,7 @@ type ChangeMailQueueResponse struct {
 
 func (x *ChangeMailQueueResponse) Reset() {
 	*x = ChangeMailQueueResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[242]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[247]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20958,7 +21414,7 @@ func (x *ChangeMailQueueResponse) String() string {
 func (*ChangeMailQueueResponse) ProtoMessage() {}
 
 func (x *ChangeMailQueueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[242]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[247]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20971,7 +21427,7 @@ func (x *ChangeMailQueueResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeMailQueueResponse.ProtoReflect.Descriptor instead.
 func (*ChangeMailQueueResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{242}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{247}
 }
 
 // ReadMailReportsRequest asks what others reported about a domain with mail on the
@@ -20985,7 +21441,7 @@ type ReadMailReportsRequest struct {
 
 func (x *ReadMailReportsRequest) Reset() {
 	*x = ReadMailReportsRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[243]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[248]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20997,7 +21453,7 @@ func (x *ReadMailReportsRequest) String() string {
 func (*ReadMailReportsRequest) ProtoMessage() {}
 
 func (x *ReadMailReportsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[243]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[248]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21010,7 +21466,7 @@ func (x *ReadMailReportsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadMailReportsRequest.ProtoReflect.Descriptor instead.
 func (*ReadMailReportsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{243}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{248}
 }
 
 func (x *ReadMailReportsRequest) GetDomain() string {
@@ -21040,7 +21496,7 @@ type ReadMailReportsResponse struct {
 
 func (x *ReadMailReportsResponse) Reset() {
 	*x = ReadMailReportsResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[244]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[249]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21052,7 +21508,7 @@ func (x *ReadMailReportsResponse) String() string {
 func (*ReadMailReportsResponse) ProtoMessage() {}
 
 func (x *ReadMailReportsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[244]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[249]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21065,7 +21521,7 @@ func (x *ReadMailReportsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadMailReportsResponse.ProtoReflect.Descriptor instead.
 func (*ReadMailReportsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{244}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{249}
 }
 
 func (x *ReadMailReportsResponse) GetSince() *timestamppb.Timestamp {
@@ -21136,7 +21592,7 @@ type MailSource struct {
 
 func (x *MailSource) Reset() {
 	*x = MailSource{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[245]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[250]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21148,7 +21604,7 @@ func (x *MailSource) String() string {
 func (*MailSource) ProtoMessage() {}
 
 func (x *MailSource) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[245]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[250]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21161,7 +21617,7 @@ func (x *MailSource) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MailSource.ProtoReflect.Descriptor instead.
 func (*MailSource) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{245}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{250}
 }
 
 func (x *MailSource) GetAddress() string {
@@ -21219,7 +21675,7 @@ type OpenMailboxRequest struct {
 
 func (x *OpenMailboxRequest) Reset() {
 	*x = OpenMailboxRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[246]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[251]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21231,7 +21687,7 @@ func (x *OpenMailboxRequest) String() string {
 func (*OpenMailboxRequest) ProtoMessage() {}
 
 func (x *OpenMailboxRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[246]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[251]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21244,7 +21700,7 @@ func (x *OpenMailboxRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenMailboxRequest.ProtoReflect.Descriptor instead.
 func (*OpenMailboxRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{246}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{251}
 }
 
 func (x *OpenMailboxRequest) GetAccount() string {
@@ -21275,7 +21731,7 @@ type OpenMailboxResponse struct {
 
 func (x *OpenMailboxResponse) Reset() {
 	*x = OpenMailboxResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[247]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[252]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21287,7 +21743,7 @@ func (x *OpenMailboxResponse) String() string {
 func (*OpenMailboxResponse) ProtoMessage() {}
 
 func (x *OpenMailboxResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[247]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[252]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21300,7 +21756,7 @@ func (x *OpenMailboxResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenMailboxResponse.ProtoReflect.Descriptor instead.
 func (*OpenMailboxResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{247}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{252}
 }
 
 func (x *OpenMailboxResponse) GetId() string {
@@ -21341,7 +21797,7 @@ type CloseMailboxRequest struct {
 
 func (x *CloseMailboxRequest) Reset() {
 	*x = CloseMailboxRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[248]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[253]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21353,7 +21809,7 @@ func (x *CloseMailboxRequest) String() string {
 func (*CloseMailboxRequest) ProtoMessage() {}
 
 func (x *CloseMailboxRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[248]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[253]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21366,7 +21822,7 @@ func (x *CloseMailboxRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseMailboxRequest.ProtoReflect.Descriptor instead.
 func (*CloseMailboxRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{248}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{253}
 }
 
 func (x *CloseMailboxRequest) GetId() string {
@@ -21384,7 +21840,7 @@ type CloseMailboxResponse struct {
 
 func (x *CloseMailboxResponse) Reset() {
 	*x = CloseMailboxResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[249]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[254]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21396,7 +21852,7 @@ func (x *CloseMailboxResponse) String() string {
 func (*CloseMailboxResponse) ProtoMessage() {}
 
 func (x *CloseMailboxResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[249]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[254]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21409,7 +21865,7 @@ func (x *CloseMailboxResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseMailboxResponse.ProtoReflect.Descriptor instead.
 func (*CloseMailboxResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{249}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{254}
 }
 
 // StartFileCheckRequest has a project's files looked through now (ADR-0041).
@@ -21423,7 +21879,7 @@ type StartFileCheckRequest struct {
 
 func (x *StartFileCheckRequest) Reset() {
 	*x = StartFileCheckRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[250]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[255]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21435,7 +21891,7 @@ func (x *StartFileCheckRequest) String() string {
 func (*StartFileCheckRequest) ProtoMessage() {}
 
 func (x *StartFileCheckRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[250]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[255]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21448,7 +21904,7 @@ func (x *StartFileCheckRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartFileCheckRequest.ProtoReflect.Descriptor instead.
 func (*StartFileCheckRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{250}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{255}
 }
 
 func (x *StartFileCheckRequest) GetAccount() string {
@@ -21466,7 +21922,7 @@ type StartFileCheckResponse struct {
 
 func (x *StartFileCheckResponse) Reset() {
 	*x = StartFileCheckResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[251]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[256]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21478,7 +21934,7 @@ func (x *StartFileCheckResponse) String() string {
 func (*StartFileCheckResponse) ProtoMessage() {}
 
 func (x *StartFileCheckResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[251]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[256]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21491,7 +21947,7 @@ func (x *StartFileCheckResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartFileCheckResponse.ProtoReflect.Descriptor instead.
 func (*StartFileCheckResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{251}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{256}
 }
 
 // SetFileAsideRequest takes a file out of a project's home, and keeps it where nobody can
@@ -21509,7 +21965,7 @@ type SetFileAsideRequest struct {
 
 func (x *SetFileAsideRequest) Reset() {
 	*x = SetFileAsideRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[252]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[257]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21521,7 +21977,7 @@ func (x *SetFileAsideRequest) String() string {
 func (*SetFileAsideRequest) ProtoMessage() {}
 
 func (x *SetFileAsideRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[252]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[257]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21534,7 +21990,7 @@ func (x *SetFileAsideRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetFileAsideRequest.ProtoReflect.Descriptor instead.
 func (*SetFileAsideRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{252}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{257}
 }
 
 func (x *SetFileAsideRequest) GetAccount() string {
@@ -21567,7 +22023,7 @@ type SetFileAsideResponse struct {
 
 func (x *SetFileAsideResponse) Reset() {
 	*x = SetFileAsideResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[253]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[258]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21579,7 +22035,7 @@ func (x *SetFileAsideResponse) String() string {
 func (*SetFileAsideResponse) ProtoMessage() {}
 
 func (x *SetFileAsideResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[253]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[258]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21592,7 +22048,7 @@ func (x *SetFileAsideResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetFileAsideResponse.ProtoReflect.Descriptor instead.
 func (*SetFileAsideResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{253}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{258}
 }
 
 func (x *SetFileAsideResponse) GetFile() *FileAside {
@@ -21614,7 +22070,7 @@ type PutOriginalBackRequest struct {
 
 func (x *PutOriginalBackRequest) Reset() {
 	*x = PutOriginalBackRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[254]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[259]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21626,7 +22082,7 @@ func (x *PutOriginalBackRequest) String() string {
 func (*PutOriginalBackRequest) ProtoMessage() {}
 
 func (x *PutOriginalBackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[254]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[259]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21639,7 +22095,7 @@ func (x *PutOriginalBackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutOriginalBackRequest.ProtoReflect.Descriptor instead.
 func (*PutOriginalBackRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{254}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{259}
 }
 
 func (x *PutOriginalBackRequest) GetAccount() string {
@@ -21672,7 +22128,7 @@ type PutOriginalBackResponse struct {
 
 func (x *PutOriginalBackResponse) Reset() {
 	*x = PutOriginalBackResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[255]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[260]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21684,7 +22140,7 @@ func (x *PutOriginalBackResponse) String() string {
 func (*PutOriginalBackResponse) ProtoMessage() {}
 
 func (x *PutOriginalBackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[255]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[260]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21697,7 +22153,7 @@ func (x *PutOriginalBackResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutOriginalBackResponse.ProtoReflect.Descriptor instead.
 func (*PutOriginalBackResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{255}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{260}
 }
 
 func (x *PutOriginalBackResponse) GetFile() *FileAside {
@@ -21717,7 +22173,7 @@ type ListFilesAsideRequest struct {
 
 func (x *ListFilesAsideRequest) Reset() {
 	*x = ListFilesAsideRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[256]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[261]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21729,7 +22185,7 @@ func (x *ListFilesAsideRequest) String() string {
 func (*ListFilesAsideRequest) ProtoMessage() {}
 
 func (x *ListFilesAsideRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[256]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[261]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21742,7 +22198,7 @@ func (x *ListFilesAsideRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFilesAsideRequest.ProtoReflect.Descriptor instead.
 func (*ListFilesAsideRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{256}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{261}
 }
 
 func (x *ListFilesAsideRequest) GetAccount() string {
@@ -21762,7 +22218,7 @@ type ListFilesAsideResponse struct {
 
 func (x *ListFilesAsideResponse) Reset() {
 	*x = ListFilesAsideResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[257]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[262]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21774,7 +22230,7 @@ func (x *ListFilesAsideResponse) String() string {
 func (*ListFilesAsideResponse) ProtoMessage() {}
 
 func (x *ListFilesAsideResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[257]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[262]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21787,7 +22243,7 @@ func (x *ListFilesAsideResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFilesAsideResponse.ProtoReflect.Descriptor instead.
 func (*ListFilesAsideResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{257}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{262}
 }
 
 func (x *ListFilesAsideResponse) GetFiles() []*FileAside {
@@ -21808,7 +22264,7 @@ type PutFileBackRequest struct {
 
 func (x *PutFileBackRequest) Reset() {
 	*x = PutFileBackRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[258]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[263]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21820,7 +22276,7 @@ func (x *PutFileBackRequest) String() string {
 func (*PutFileBackRequest) ProtoMessage() {}
 
 func (x *PutFileBackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[258]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[263]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21833,7 +22289,7 @@ func (x *PutFileBackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutFileBackRequest.ProtoReflect.Descriptor instead.
 func (*PutFileBackRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{258}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{263}
 }
 
 func (x *PutFileBackRequest) GetAccount() string {
@@ -21859,7 +22315,7 @@ type PutFileBackResponse struct {
 
 func (x *PutFileBackResponse) Reset() {
 	*x = PutFileBackResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[259]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[264]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21871,7 +22327,7 @@ func (x *PutFileBackResponse) String() string {
 func (*PutFileBackResponse) ProtoMessage() {}
 
 func (x *PutFileBackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[259]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[264]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21884,7 +22340,7 @@ func (x *PutFileBackResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutFileBackResponse.ProtoReflect.Descriptor instead.
 func (*PutFileBackResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{259}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{264}
 }
 
 func (x *PutFileBackResponse) GetPath() string {
@@ -21910,7 +22366,7 @@ type FileAside struct {
 
 func (x *FileAside) Reset() {
 	*x = FileAside{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[260]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[265]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21922,7 +22378,7 @@ func (x *FileAside) String() string {
 func (*FileAside) ProtoMessage() {}
 
 func (x *FileAside) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[260]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[265]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21935,7 +22391,7 @@ func (x *FileAside) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileAside.ProtoReflect.Descriptor instead.
 func (*FileAside) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{260}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{265}
 }
 
 func (x *FileAside) GetId() string {
@@ -21990,7 +22446,7 @@ type ListArrivalsRequest struct {
 
 func (x *ListArrivalsRequest) Reset() {
 	*x = ListArrivalsRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[261]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[266]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22002,7 +22458,7 @@ func (x *ListArrivalsRequest) String() string {
 func (*ListArrivalsRequest) ProtoMessage() {}
 
 func (x *ListArrivalsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[261]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[266]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22015,7 +22471,7 @@ func (x *ListArrivalsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListArrivalsRequest.ProtoReflect.Descriptor instead.
 func (*ListArrivalsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{261}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{266}
 }
 
 type ListArrivalsResponse struct {
@@ -22032,7 +22488,7 @@ type ListArrivalsResponse struct {
 
 func (x *ListArrivalsResponse) Reset() {
 	*x = ListArrivalsResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[262]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[267]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22044,7 +22500,7 @@ func (x *ListArrivalsResponse) String() string {
 func (*ListArrivalsResponse) ProtoMessage() {}
 
 func (x *ListArrivalsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[262]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[267]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22057,7 +22513,7 @@ func (x *ListArrivalsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListArrivalsResponse.ProtoReflect.Descriptor instead.
 func (*ListArrivalsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{262}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{267}
 }
 
 func (x *ListArrivalsResponse) GetFolder() string {
@@ -22098,7 +22554,7 @@ type Arrival struct {
 
 func (x *Arrival) Reset() {
 	*x = Arrival{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[263]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[268]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22110,7 +22566,7 @@ func (x *Arrival) String() string {
 func (*Arrival) ProtoMessage() {}
 
 func (x *Arrival) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[263]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[268]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22123,7 +22579,7 @@ func (x *Arrival) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Arrival.ProtoReflect.Descriptor instead.
 func (*Arrival) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{263}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{268}
 }
 
 func (x *Arrival) GetName() string {
@@ -22181,7 +22637,7 @@ type StartLookRequest struct {
 
 func (x *StartLookRequest) Reset() {
 	*x = StartLookRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[264]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[269]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22193,7 +22649,7 @@ func (x *StartLookRequest) String() string {
 func (*StartLookRequest) ProtoMessage() {}
 
 func (x *StartLookRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[264]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[269]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22206,7 +22662,7 @@ func (x *StartLookRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartLookRequest.ProtoReflect.Descriptor instead.
 func (*StartLookRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{264}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{269}
 }
 
 func (x *StartLookRequest) GetId() string {
@@ -22256,7 +22712,7 @@ type UploadArchiveRequest struct {
 
 func (x *UploadArchiveRequest) Reset() {
 	*x = UploadArchiveRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[265]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[270]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22268,7 +22724,7 @@ func (x *UploadArchiveRequest) String() string {
 func (*UploadArchiveRequest) ProtoMessage() {}
 
 func (x *UploadArchiveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[265]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[270]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22281,7 +22737,7 @@ func (x *UploadArchiveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UploadArchiveRequest.ProtoReflect.Descriptor instead.
 func (*UploadArchiveRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{265}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{270}
 }
 
 func (x *UploadArchiveRequest) GetId() string {
@@ -22322,7 +22778,7 @@ type UploadArchiveResponse struct {
 
 func (x *UploadArchiveResponse) Reset() {
 	*x = UploadArchiveResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[266]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[271]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22334,7 +22790,7 @@ func (x *UploadArchiveResponse) String() string {
 func (*UploadArchiveResponse) ProtoMessage() {}
 
 func (x *UploadArchiveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[266]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[271]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22347,7 +22803,7 @@ func (x *UploadArchiveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UploadArchiveResponse.ProtoReflect.Descriptor instead.
 func (*UploadArchiveResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{266}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{271}
 }
 
 func (x *UploadArchiveResponse) GetHave() uint64 {
@@ -22369,7 +22825,7 @@ type OldAccount struct {
 
 func (x *OldAccount) Reset() {
 	*x = OldAccount{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[267]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[272]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22381,7 +22837,7 @@ func (x *OldAccount) String() string {
 func (*OldAccount) ProtoMessage() {}
 
 func (x *OldAccount) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[267]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[272]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22394,7 +22850,7 @@ func (x *OldAccount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OldAccount.ProtoReflect.Descriptor instead.
 func (*OldAccount) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{267}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{272}
 }
 
 func (x *OldAccount) GetServer() *OldServer {
@@ -22419,7 +22875,7 @@ type StartLookResponse struct {
 
 func (x *StartLookResponse) Reset() {
 	*x = StartLookResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[268]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[273]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22431,7 +22887,7 @@ func (x *StartLookResponse) String() string {
 func (*StartLookResponse) ProtoMessage() {}
 
 func (x *StartLookResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[268]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[273]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22444,7 +22900,7 @@ func (x *StartLookResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartLookResponse.ProtoReflect.Descriptor instead.
 func (*StartLookResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{268}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{273}
 }
 
 // ReadLookRequest asks how a look does. The answer is NOT_FOUND if the server
@@ -22460,7 +22916,7 @@ type ReadLookRequest struct {
 
 func (x *ReadLookRequest) Reset() {
 	*x = ReadLookRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[269]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[274]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22472,7 +22928,7 @@ func (x *ReadLookRequest) String() string {
 func (*ReadLookRequest) ProtoMessage() {}
 
 func (x *ReadLookRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[269]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[274]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22485,7 +22941,7 @@ func (x *ReadLookRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadLookRequest.ProtoReflect.Descriptor instead.
 func (*ReadLookRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{269}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{274}
 }
 
 func (x *ReadLookRequest) GetId() string {
@@ -22525,7 +22981,7 @@ type ReadLookResponse struct {
 
 func (x *ReadLookResponse) Reset() {
 	*x = ReadLookResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[270]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[275]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22537,7 +22993,7 @@ func (x *ReadLookResponse) String() string {
 func (*ReadLookResponse) ProtoMessage() {}
 
 func (x *ReadLookResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[270]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[275]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22550,7 +23006,7 @@ func (x *ReadLookResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadLookResponse.ProtoReflect.Descriptor instead.
 func (*ReadLookResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{270}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{275}
 }
 
 func (x *ReadLookResponse) GetDone() bool {
@@ -22660,7 +23116,7 @@ type StartMoveRequest struct {
 
 func (x *StartMoveRequest) Reset() {
 	*x = StartMoveRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[271]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[276]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22672,7 +23128,7 @@ func (x *StartMoveRequest) String() string {
 func (*StartMoveRequest) ProtoMessage() {}
 
 func (x *StartMoveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[271]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[276]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22685,7 +23141,7 @@ func (x *StartMoveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartMoveRequest.ProtoReflect.Descriptor instead.
 func (*StartMoveRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{271}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{276}
 }
 
 func (x *StartMoveRequest) GetId() string {
@@ -22808,7 +23264,7 @@ type MoveName struct {
 
 func (x *MoveName) Reset() {
 	*x = MoveName{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[272]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[277]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22820,7 +23276,7 @@ func (x *MoveName) String() string {
 func (*MoveName) ProtoMessage() {}
 
 func (x *MoveName) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[272]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[277]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22833,7 +23289,7 @@ func (x *MoveName) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveName.ProtoReflect.Descriptor instead.
 func (*MoveName) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{272}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{277}
 }
 
 func (x *MoveName) GetFrom() string {
@@ -22880,7 +23336,7 @@ type MoveMailbox struct {
 
 func (x *MoveMailbox) Reset() {
 	*x = MoveMailbox{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[273]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[278]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22892,7 +23348,7 @@ func (x *MoveMailbox) String() string {
 func (*MoveMailbox) ProtoMessage() {}
 
 func (x *MoveMailbox) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[273]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[278]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22905,7 +23361,7 @@ func (x *MoveMailbox) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveMailbox.ProtoReflect.Descriptor instead.
 func (*MoveMailbox) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{273}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{278}
 }
 
 func (x *MoveMailbox) GetName() string {
@@ -22949,7 +23405,7 @@ type MoveDatabase struct {
 
 func (x *MoveDatabase) Reset() {
 	*x = MoveDatabase{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[274]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[279]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22961,7 +23417,7 @@ func (x *MoveDatabase) String() string {
 func (*MoveDatabase) ProtoMessage() {}
 
 func (x *MoveDatabase) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[274]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[279]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22974,7 +23430,7 @@ func (x *MoveDatabase) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveDatabase.ProtoReflect.Descriptor instead.
 func (*MoveDatabase) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{274}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{279}
 }
 
 func (x *MoveDatabase) GetEngine() string {
@@ -23010,7 +23466,7 @@ type MovePassword struct {
 
 func (x *MovePassword) Reset() {
 	*x = MovePassword{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[275]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[280]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23022,7 +23478,7 @@ func (x *MovePassword) String() string {
 func (*MovePassword) ProtoMessage() {}
 
 func (x *MovePassword) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[275]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[280]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23035,7 +23491,7 @@ func (x *MovePassword) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MovePassword.ProtoReflect.Descriptor instead.
 func (*MovePassword) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{275}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{280}
 }
 
 func (x *MovePassword) GetUser() string {
@@ -23060,7 +23516,7 @@ type StartMoveResponse struct {
 
 func (x *StartMoveResponse) Reset() {
 	*x = StartMoveResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[276]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[281]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23072,7 +23528,7 @@ func (x *StartMoveResponse) String() string {
 func (*StartMoveResponse) ProtoMessage() {}
 
 func (x *StartMoveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[276]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[281]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23085,7 +23541,7 @@ func (x *StartMoveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartMoveResponse.ProtoReflect.Descriptor instead.
 func (*StartMoveResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{276}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{281}
 }
 
 // ReadMoveRequest asks how a move does. The answer is NOT_FOUND if the server
@@ -23100,7 +23556,7 @@ type ReadMoveRequest struct {
 
 func (x *ReadMoveRequest) Reset() {
 	*x = ReadMoveRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[277]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[282]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23112,7 +23568,7 @@ func (x *ReadMoveRequest) String() string {
 func (*ReadMoveRequest) ProtoMessage() {}
 
 func (x *ReadMoveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[277]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[282]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23125,7 +23581,7 @@ func (x *ReadMoveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadMoveRequest.ProtoReflect.Descriptor instead.
 func (*ReadMoveRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{277}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{282}
 }
 
 func (x *ReadMoveRequest) GetId() string {
@@ -23157,7 +23613,7 @@ type ReadMoveResponse struct {
 
 func (x *ReadMoveResponse) Reset() {
 	*x = ReadMoveResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[278]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[283]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23169,7 +23625,7 @@ func (x *ReadMoveResponse) String() string {
 func (*ReadMoveResponse) ProtoMessage() {}
 
 func (x *ReadMoveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[278]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[283]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23182,7 +23638,7 @@ func (x *ReadMoveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadMoveResponse.ProtoReflect.Descriptor instead.
 func (*ReadMoveResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{278}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{283}
 }
 
 func (x *ReadMoveResponse) GetResult() *MoveResult {
@@ -23239,7 +23695,7 @@ type MoveResult struct {
 
 func (x *MoveResult) Reset() {
 	*x = MoveResult{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[279]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[284]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23251,7 +23707,7 @@ func (x *MoveResult) String() string {
 func (*MoveResult) ProtoMessage() {}
 
 func (x *MoveResult) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[279]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[284]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23264,7 +23720,7 @@ func (x *MoveResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveResult.ProtoReflect.Descriptor instead.
 func (*MoveResult) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{279}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{284}
 }
 
 func (x *MoveResult) GetProblem() string {
@@ -23364,7 +23820,7 @@ type MovedName struct {
 
 func (x *MovedName) Reset() {
 	*x = MovedName{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[280]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[285]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23376,7 +23832,7 @@ func (x *MovedName) String() string {
 func (*MovedName) ProtoMessage() {}
 
 func (x *MovedName) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[280]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[285]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23389,7 +23845,7 @@ func (x *MovedName) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MovedName.ProtoReflect.Descriptor instead.
 func (*MovedName) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{280}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{285}
 }
 
 func (x *MovedName) GetFrom() string {
@@ -23434,7 +23890,7 @@ type StartFetchRequest struct {
 
 func (x *StartFetchRequest) Reset() {
 	*x = StartFetchRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[281]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[286]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23446,7 +23902,7 @@ func (x *StartFetchRequest) String() string {
 func (*StartFetchRequest) ProtoMessage() {}
 
 func (x *StartFetchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[281]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[286]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23459,7 +23915,7 @@ func (x *StartFetchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartFetchRequest.ProtoReflect.Descriptor instead.
 func (*StartFetchRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{281}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{286}
 }
 
 func (x *StartFetchRequest) GetId() string {
@@ -23519,7 +23975,7 @@ type StartFetchResponse struct {
 
 func (x *StartFetchResponse) Reset() {
 	*x = StartFetchResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[282]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[287]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23531,7 +23987,7 @@ func (x *StartFetchResponse) String() string {
 func (*StartFetchResponse) ProtoMessage() {}
 
 func (x *StartFetchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[282]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[287]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23544,7 +24000,7 @@ func (x *StartFetchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartFetchResponse.ProtoReflect.Descriptor instead.
 func (*StartFetchResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{282}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{287}
 }
 
 // ReadFetchRequest asks how a fetch does. The answer is NOT_FOUND if the node does not
@@ -23558,7 +24014,7 @@ type ReadFetchRequest struct {
 
 func (x *ReadFetchRequest) Reset() {
 	*x = ReadFetchRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[283]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[288]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23570,7 +24026,7 @@ func (x *ReadFetchRequest) String() string {
 func (*ReadFetchRequest) ProtoMessage() {}
 
 func (x *ReadFetchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[283]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[288]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23583,7 +24039,7 @@ func (x *ReadFetchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadFetchRequest.ProtoReflect.Descriptor instead.
 func (*ReadFetchRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{283}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{288}
 }
 
 func (x *ReadFetchRequest) GetId() string {
@@ -23607,7 +24063,7 @@ type ReadFetchResponse struct {
 
 func (x *ReadFetchResponse) Reset() {
 	*x = ReadFetchResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[284]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[289]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23619,7 +24075,7 @@ func (x *ReadFetchResponse) String() string {
 func (*ReadFetchResponse) ProtoMessage() {}
 
 func (x *ReadFetchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[284]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[289]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23632,7 +24088,7 @@ func (x *ReadFetchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadFetchResponse.ProtoReflect.Descriptor instead.
 func (*ReadFetchResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{284}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{289}
 }
 
 func (x *ReadFetchResponse) GetAt() string {
@@ -23674,7 +24130,7 @@ type FetchResult struct {
 
 func (x *FetchResult) Reset() {
 	*x = FetchResult{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[285]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[290]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23686,7 +24142,7 @@ func (x *FetchResult) String() string {
 func (*FetchResult) ProtoMessage() {}
 
 func (x *FetchResult) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[285]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[290]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23699,7 +24155,7 @@ func (x *FetchResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FetchResult.ProtoReflect.Descriptor instead.
 func (*FetchResult) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{285}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{290}
 }
 
 func (x *FetchResult) GetProblem() string {
@@ -23750,7 +24206,7 @@ type EndFetchRequest struct {
 
 func (x *EndFetchRequest) Reset() {
 	*x = EndFetchRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[286]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[291]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23762,7 +24218,7 @@ func (x *EndFetchRequest) String() string {
 func (*EndFetchRequest) ProtoMessage() {}
 
 func (x *EndFetchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[286]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[291]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23775,7 +24231,7 @@ func (x *EndFetchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndFetchRequest.ProtoReflect.Descriptor instead.
 func (*EndFetchRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{286}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{291}
 }
 
 func (x *EndFetchRequest) GetAccount() string {
@@ -23807,7 +24263,7 @@ type EndFetchResponse struct {
 
 func (x *EndFetchResponse) Reset() {
 	*x = EndFetchResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[287]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[292]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23819,7 +24275,7 @@ func (x *EndFetchResponse) String() string {
 func (*EndFetchResponse) ProtoMessage() {}
 
 func (x *EndFetchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[287]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[292]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23832,7 +24288,7 @@ func (x *EndFetchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndFetchResponse.ProtoReflect.Descriptor instead.
 func (*EndFetchResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{287}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{292}
 }
 
 type MovedMailbox struct {
@@ -23850,7 +24306,7 @@ type MovedMailbox struct {
 
 func (x *MovedMailbox) Reset() {
 	*x = MovedMailbox{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[288]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[293]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23862,7 +24318,7 @@ func (x *MovedMailbox) String() string {
 func (*MovedMailbox) ProtoMessage() {}
 
 func (x *MovedMailbox) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[288]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[293]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23875,7 +24331,7 @@ func (x *MovedMailbox) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MovedMailbox.ProtoReflect.Descriptor instead.
 func (*MovedMailbox) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{288}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{293}
 }
 
 func (x *MovedMailbox) GetAddress() string {
@@ -23926,7 +24382,7 @@ type MoveLeft struct {
 
 func (x *MoveLeft) Reset() {
 	*x = MoveLeft{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[289]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[294]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23938,7 +24394,7 @@ func (x *MoveLeft) String() string {
 func (*MoveLeft) ProtoMessage() {}
 
 func (x *MoveLeft) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[289]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[294]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23951,7 +24407,7 @@ func (x *MoveLeft) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveLeft.ProtoReflect.Descriptor instead.
 func (*MoveLeft) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{289}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{294}
 }
 
 func (x *MoveLeft) GetReason() string {
@@ -23998,7 +24454,7 @@ type MovedDatabase struct {
 
 func (x *MovedDatabase) Reset() {
 	*x = MovedDatabase{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[290]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[295]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24010,7 +24466,7 @@ func (x *MovedDatabase) String() string {
 func (*MovedDatabase) ProtoMessage() {}
 
 func (x *MovedDatabase) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[290]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[295]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24023,7 +24479,7 @@ func (x *MovedDatabase) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MovedDatabase.ProtoReflect.Descriptor instead.
 func (*MovedDatabase) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{290}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{295}
 }
 
 func (x *MovedDatabase) GetEngine() string {
@@ -24103,7 +24559,7 @@ type MovedPassword struct {
 
 func (x *MovedPassword) Reset() {
 	*x = MovedPassword{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[291]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[296]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24115,7 +24571,7 @@ func (x *MovedPassword) String() string {
 func (*MovedPassword) ProtoMessage() {}
 
 func (x *MovedPassword) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[291]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[296]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24128,7 +24584,7 @@ func (x *MovedPassword) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MovedPassword.ProtoReflect.Descriptor instead.
 func (*MovedPassword) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{291}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{296}
 }
 
 func (x *MovedPassword) GetUser() string {
@@ -24163,7 +24619,7 @@ type MovedCertificate struct {
 
 func (x *MovedCertificate) Reset() {
 	*x = MovedCertificate{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[292]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[297]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24175,7 +24631,7 @@ func (x *MovedCertificate) String() string {
 func (*MovedCertificate) ProtoMessage() {}
 
 func (x *MovedCertificate) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[292]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[297]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24188,7 +24644,7 @@ func (x *MovedCertificate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MovedCertificate.ProtoReflect.Descriptor instead.
 func (*MovedCertificate) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{292}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{297}
 }
 
 func (x *MovedCertificate) GetDomain() string {
@@ -24221,7 +24677,7 @@ type DeleteArrivalRequest struct {
 
 func (x *DeleteArrivalRequest) Reset() {
 	*x = DeleteArrivalRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[293]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[298]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24233,7 +24689,7 @@ func (x *DeleteArrivalRequest) String() string {
 func (*DeleteArrivalRequest) ProtoMessage() {}
 
 func (x *DeleteArrivalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[293]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[298]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24246,7 +24702,7 @@ func (x *DeleteArrivalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteArrivalRequest.ProtoReflect.Descriptor instead.
 func (*DeleteArrivalRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{293}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{298}
 }
 
 func (x *DeleteArrivalRequest) GetName() string {
@@ -24278,7 +24734,7 @@ type DeleteArrivalResponse struct {
 
 func (x *DeleteArrivalResponse) Reset() {
 	*x = DeleteArrivalResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[294]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[299]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24290,7 +24746,7 @@ func (x *DeleteArrivalResponse) String() string {
 func (*DeleteArrivalResponse) ProtoMessage() {}
 
 func (x *DeleteArrivalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[294]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[299]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24303,7 +24759,7 @@ func (x *DeleteArrivalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteArrivalResponse.ProtoReflect.Descriptor instead.
 func (*DeleteArrivalResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{294}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{299}
 }
 
 // ListFtpSessionsRequest asks who is connected over FTP (ADR-0062).
@@ -24317,7 +24773,7 @@ type ListFtpSessionsRequest struct {
 
 func (x *ListFtpSessionsRequest) Reset() {
 	*x = ListFtpSessionsRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[295]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[300]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24329,7 +24785,7 @@ func (x *ListFtpSessionsRequest) String() string {
 func (*ListFtpSessionsRequest) ProtoMessage() {}
 
 func (x *ListFtpSessionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[295]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[300]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24342,7 +24798,7 @@ func (x *ListFtpSessionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFtpSessionsRequest.ProtoReflect.Descriptor instead.
 func (*ListFtpSessionsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{295}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{300}
 }
 
 func (x *ListFtpSessionsRequest) GetAccount() string {
@@ -24362,7 +24818,7 @@ type ListFtpSessionsResponse struct {
 
 func (x *ListFtpSessionsResponse) Reset() {
 	*x = ListFtpSessionsResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[296]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[301]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24374,7 +24830,7 @@ func (x *ListFtpSessionsResponse) String() string {
 func (*ListFtpSessionsResponse) ProtoMessage() {}
 
 func (x *ListFtpSessionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[296]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[301]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24387,7 +24843,7 @@ func (x *ListFtpSessionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFtpSessionsResponse.ProtoReflect.Descriptor instead.
 func (*ListFtpSessionsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{296}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{301}
 }
 
 func (x *ListFtpSessionsResponse) GetSessions() []*FtpSession {
@@ -24418,7 +24874,7 @@ type FtpSession struct {
 
 func (x *FtpSession) Reset() {
 	*x = FtpSession{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[297]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[302]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24430,7 +24886,7 @@ func (x *FtpSession) String() string {
 func (*FtpSession) ProtoMessage() {}
 
 func (x *FtpSession) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[297]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[302]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24443,7 +24899,7 @@ func (x *FtpSession) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FtpSession.ProtoReflect.Descriptor instead.
 func (*FtpSession) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{297}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{302}
 }
 
 func (x *FtpSession) GetId() string {
@@ -24513,7 +24969,7 @@ type EndFtpSessionRequest struct {
 
 func (x *EndFtpSessionRequest) Reset() {
 	*x = EndFtpSessionRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[298]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[303]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24525,7 +24981,7 @@ func (x *EndFtpSessionRequest) String() string {
 func (*EndFtpSessionRequest) ProtoMessage() {}
 
 func (x *EndFtpSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[298]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[303]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24538,7 +24994,7 @@ func (x *EndFtpSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndFtpSessionRequest.ProtoReflect.Descriptor instead.
 func (*EndFtpSessionRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{298}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{303}
 }
 
 func (x *EndFtpSessionRequest) GetAccount() string {
@@ -24563,7 +25019,7 @@ type EndFtpSessionResponse struct {
 
 func (x *EndFtpSessionResponse) Reset() {
 	*x = EndFtpSessionResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[299]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[304]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24575,7 +25031,7 @@ func (x *EndFtpSessionResponse) String() string {
 func (*EndFtpSessionResponse) ProtoMessage() {}
 
 func (x *EndFtpSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[299]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[304]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24588,7 +25044,7 @@ func (x *EndFtpSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndFtpSessionResponse.ProtoReflect.Descriptor instead.
 func (*EndFtpSessionResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{299}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{304}
 }
 
 // OldServer is a running server with accounts that come here (ADR-0063). The agent reaches
@@ -24611,7 +25067,7 @@ type OldServer struct {
 
 func (x *OldServer) Reset() {
 	*x = OldServer{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[300]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[305]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24623,7 +25079,7 @@ func (x *OldServer) String() string {
 func (*OldServer) ProtoMessage() {}
 
 func (x *OldServer) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[300]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[305]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24636,7 +25092,7 @@ func (x *OldServer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OldServer.ProtoReflect.Descriptor instead.
 func (*OldServer) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{300}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{305}
 }
 
 func (x *OldServer) GetId() string {
@@ -24686,7 +25142,7 @@ type MeetOldServerRequest struct {
 
 func (x *MeetOldServerRequest) Reset() {
 	*x = MeetOldServerRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[301]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[306]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24698,7 +25154,7 @@ func (x *MeetOldServerRequest) String() string {
 func (*MeetOldServerRequest) ProtoMessage() {}
 
 func (x *MeetOldServerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[301]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[306]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24711,7 +25167,7 @@ func (x *MeetOldServerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MeetOldServerRequest.ProtoReflect.Descriptor instead.
 func (*MeetOldServerRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{301}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{306}
 }
 
 func (x *MeetOldServerRequest) GetServer() *OldServer {
@@ -24740,7 +25196,7 @@ type MeetOldServerResponse struct {
 
 func (x *MeetOldServerResponse) Reset() {
 	*x = MeetOldServerResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[302]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[307]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24752,7 +25208,7 @@ func (x *MeetOldServerResponse) String() string {
 func (*MeetOldServerResponse) ProtoMessage() {}
 
 func (x *MeetOldServerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[302]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[307]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24765,7 +25221,7 @@ func (x *MeetOldServerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MeetOldServerResponse.ProtoReflect.Descriptor instead.
 func (*MeetOldServerResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{302}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{307}
 }
 
 func (x *MeetOldServerResponse) GetProblem() string {
@@ -24823,7 +25279,7 @@ type StartOldServerListRequest struct {
 
 func (x *StartOldServerListRequest) Reset() {
 	*x = StartOldServerListRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[303]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[308]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24835,7 +25291,7 @@ func (x *StartOldServerListRequest) String() string {
 func (*StartOldServerListRequest) ProtoMessage() {}
 
 func (x *StartOldServerListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[303]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[308]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24848,7 +25304,7 @@ func (x *StartOldServerListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartOldServerListRequest.ProtoReflect.Descriptor instead.
 func (*StartOldServerListRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{303}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{308}
 }
 
 func (x *StartOldServerListRequest) GetId() string {
@@ -24873,7 +25329,7 @@ type StartOldServerListResponse struct {
 
 func (x *StartOldServerListResponse) Reset() {
 	*x = StartOldServerListResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[304]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[309]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24885,7 +25341,7 @@ func (x *StartOldServerListResponse) String() string {
 func (*StartOldServerListResponse) ProtoMessage() {}
 
 func (x *StartOldServerListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[304]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[309]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24898,7 +25354,7 @@ func (x *StartOldServerListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartOldServerListResponse.ProtoReflect.Descriptor instead.
 func (*StartOldServerListResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{304}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{309}
 }
 
 // ReadOldServerListRequest asks for what came of it. The answer is NOT_FOUND if the server
@@ -24912,7 +25368,7 @@ type ReadOldServerListRequest struct {
 
 func (x *ReadOldServerListRequest) Reset() {
 	*x = ReadOldServerListRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[305]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[310]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24924,7 +25380,7 @@ func (x *ReadOldServerListRequest) String() string {
 func (*ReadOldServerListRequest) ProtoMessage() {}
 
 func (x *ReadOldServerListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[305]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[310]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24937,7 +25393,7 @@ func (x *ReadOldServerListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadOldServerListRequest.ProtoReflect.Descriptor instead.
 func (*ReadOldServerListRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{305}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{310}
 }
 
 func (x *ReadOldServerListRequest) GetId() string {
@@ -24961,7 +25417,7 @@ type ReadOldServerListResponse struct {
 
 func (x *ReadOldServerListResponse) Reset() {
 	*x = ReadOldServerListResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[306]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[311]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24973,7 +25429,7 @@ func (x *ReadOldServerListResponse) String() string {
 func (*ReadOldServerListResponse) ProtoMessage() {}
 
 func (x *ReadOldServerListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[306]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[311]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24986,7 +25442,7 @@ func (x *ReadOldServerListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadOldServerListResponse.ProtoReflect.Descriptor instead.
 func (*ReadOldServerListResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{306}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{311}
 }
 
 func (x *ReadOldServerListResponse) GetDone() bool {
@@ -25029,7 +25485,7 @@ type ForgetOldServerRequest struct {
 
 func (x *ForgetOldServerRequest) Reset() {
 	*x = ForgetOldServerRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[307]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[312]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25041,7 +25497,7 @@ func (x *ForgetOldServerRequest) String() string {
 func (*ForgetOldServerRequest) ProtoMessage() {}
 
 func (x *ForgetOldServerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[307]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[312]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25054,7 +25510,7 @@ func (x *ForgetOldServerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForgetOldServerRequest.ProtoReflect.Descriptor instead.
 func (*ForgetOldServerRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{307}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{312}
 }
 
 func (x *ForgetOldServerRequest) GetId() string {
@@ -25072,7 +25528,7 @@ type ForgetOldServerResponse struct {
 
 func (x *ForgetOldServerResponse) Reset() {
 	*x = ForgetOldServerResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[308]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[313]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25084,7 +25540,7 @@ func (x *ForgetOldServerResponse) String() string {
 func (*ForgetOldServerResponse) ProtoMessage() {}
 
 func (x *ForgetOldServerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[308]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[313]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25097,7 +25553,7 @@ func (x *ForgetOldServerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForgetOldServerResponse.ProtoReflect.Descriptor instead.
 func (*ForgetOldServerResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{308}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{313}
 }
 
 // StartComparisonRequest asks to compare the sites and the mailboxes of a project with those
@@ -25123,7 +25579,7 @@ type StartComparisonRequest struct {
 
 func (x *StartComparisonRequest) Reset() {
 	*x = StartComparisonRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[309]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[314]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25135,7 +25591,7 @@ func (x *StartComparisonRequest) String() string {
 func (*StartComparisonRequest) ProtoMessage() {}
 
 func (x *StartComparisonRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[309]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[314]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25148,7 +25604,7 @@ func (x *StartComparisonRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartComparisonRequest.ProtoReflect.Descriptor instead.
 func (*StartComparisonRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{309}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{314}
 }
 
 func (x *StartComparisonRequest) GetId() string {
@@ -25206,7 +25662,7 @@ type ComparisonSite struct {
 
 func (x *ComparisonSite) Reset() {
 	*x = ComparisonSite{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[310]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[315]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25218,7 +25674,7 @@ func (x *ComparisonSite) String() string {
 func (*ComparisonSite) ProtoMessage() {}
 
 func (x *ComparisonSite) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[310]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[315]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25231,7 +25687,7 @@ func (x *ComparisonSite) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComparisonSite.ProtoReflect.Descriptor instead.
 func (*ComparisonSite) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{310}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{315}
 }
 
 func (x *ComparisonSite) GetHost() string {
@@ -25256,7 +25712,7 @@ type StartComparisonResponse struct {
 
 func (x *StartComparisonResponse) Reset() {
 	*x = StartComparisonResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[311]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[316]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25268,7 +25724,7 @@ func (x *StartComparisonResponse) String() string {
 func (*StartComparisonResponse) ProtoMessage() {}
 
 func (x *StartComparisonResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[311]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[316]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25281,7 +25737,7 @@ func (x *StartComparisonResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartComparisonResponse.ProtoReflect.Descriptor instead.
 func (*StartComparisonResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{311}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{316}
 }
 
 // ReadComparisonRequest asks for what came of it. The answer is NOT_FOUND if the server does
@@ -25295,7 +25751,7 @@ type ReadComparisonRequest struct {
 
 func (x *ReadComparisonRequest) Reset() {
 	*x = ReadComparisonRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[312]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[317]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25307,7 +25763,7 @@ func (x *ReadComparisonRequest) String() string {
 func (*ReadComparisonRequest) ProtoMessage() {}
 
 func (x *ReadComparisonRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[312]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[317]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25320,7 +25776,7 @@ func (x *ReadComparisonRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadComparisonRequest.ProtoReflect.Descriptor instead.
 func (*ReadComparisonRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{312}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{317}
 }
 
 func (x *ReadComparisonRequest) GetId() string {
@@ -25347,7 +25803,7 @@ type ReadComparisonResponse struct {
 
 func (x *ReadComparisonResponse) Reset() {
 	*x = ReadComparisonResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[313]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[318]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25359,7 +25815,7 @@ func (x *ReadComparisonResponse) String() string {
 func (*ReadComparisonResponse) ProtoMessage() {}
 
 func (x *ReadComparisonResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[313]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[318]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25372,7 +25828,7 @@ func (x *ReadComparisonResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadComparisonResponse.ProtoReflect.Descriptor instead.
 func (*ReadComparisonResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{313}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{318}
 }
 
 func (x *ReadComparisonResponse) GetDone() bool {
@@ -25436,7 +25892,7 @@ type StartOldTaskRequest struct {
 
 func (x *StartOldTaskRequest) Reset() {
 	*x = StartOldTaskRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[314]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[319]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25448,7 +25904,7 @@ func (x *StartOldTaskRequest) String() string {
 func (*StartOldTaskRequest) ProtoMessage() {}
 
 func (x *StartOldTaskRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[314]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[319]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25461,7 +25917,7 @@ func (x *StartOldTaskRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartOldTaskRequest.ProtoReflect.Descriptor instead.
 func (*StartOldTaskRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{314}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{319}
 }
 
 func (x *StartOldTaskRequest) GetId() string {
@@ -25588,7 +26044,7 @@ type ReadOldZones struct {
 
 func (x *ReadOldZones) Reset() {
 	*x = ReadOldZones{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[315]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[320]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25600,7 +26056,7 @@ func (x *ReadOldZones) String() string {
 func (*ReadOldZones) ProtoMessage() {}
 
 func (x *ReadOldZones) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[315]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[320]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25613,7 +26069,7 @@ func (x *ReadOldZones) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadOldZones.ProtoReflect.Descriptor instead.
 func (*ReadOldZones) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{315}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{320}
 }
 
 func (x *ReadOldZones) GetDomains() []string {
@@ -25634,7 +26090,7 @@ type ChangeOldZones struct {
 
 func (x *ChangeOldZones) Reset() {
 	*x = ChangeOldZones{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[316]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[321]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25646,7 +26102,7 @@ func (x *ChangeOldZones) String() string {
 func (*ChangeOldZones) ProtoMessage() {}
 
 func (x *ChangeOldZones) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[316]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[321]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25659,7 +26115,7 @@ func (x *ChangeOldZones) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeOldZones.ProtoReflect.Descriptor instead.
 func (*ChangeOldZones) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{316}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{321}
 }
 
 func (x *ChangeOldZones) GetChanges() []byte {
@@ -25687,7 +26143,7 @@ type PauseOldAccount struct {
 
 func (x *PauseOldAccount) Reset() {
 	*x = PauseOldAccount{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[317]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[322]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25699,7 +26155,7 @@ func (x *PauseOldAccount) String() string {
 func (*PauseOldAccount) ProtoMessage() {}
 
 func (x *PauseOldAccount) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[317]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[322]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25712,7 +26168,7 @@ func (x *PauseOldAccount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PauseOldAccount.ProtoReflect.Descriptor instead.
 func (*PauseOldAccount) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{317}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{322}
 }
 
 func (x *PauseOldAccount) GetSeconds() uint32 {
@@ -25749,7 +26205,7 @@ type LeadOldAccount struct {
 
 func (x *LeadOldAccount) Reset() {
 	*x = LeadOldAccount{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[318]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[323]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25761,7 +26217,7 @@ func (x *LeadOldAccount) String() string {
 func (*LeadOldAccount) ProtoMessage() {}
 
 func (x *LeadOldAccount) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[318]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[323]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25774,7 +26230,7 @@ func (x *LeadOldAccount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeadOldAccount.ProtoReflect.Descriptor instead.
 func (*LeadOldAccount) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{318}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{323}
 }
 
 func (x *LeadOldAccount) GetTo() string {
@@ -25802,7 +26258,7 @@ type FreeOldAccount struct {
 
 func (x *FreeOldAccount) Reset() {
 	*x = FreeOldAccount{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[319]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[324]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25814,7 +26270,7 @@ func (x *FreeOldAccount) String() string {
 func (*FreeOldAccount) ProtoMessage() {}
 
 func (x *FreeOldAccount) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[319]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[324]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25827,7 +26283,7 @@ func (x *FreeOldAccount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FreeOldAccount.ProtoReflect.Descriptor instead.
 func (*FreeOldAccount) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{319}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{324}
 }
 
 func (x *FreeOldAccount) GetLed() []byte {
@@ -25845,7 +26301,7 @@ type StartOldTaskResponse struct {
 
 func (x *StartOldTaskResponse) Reset() {
 	*x = StartOldTaskResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[320]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[325]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25857,7 +26313,7 @@ func (x *StartOldTaskResponse) String() string {
 func (*StartOldTaskResponse) ProtoMessage() {}
 
 func (x *StartOldTaskResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[320]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[325]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25870,7 +26326,7 @@ func (x *StartOldTaskResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartOldTaskResponse.ProtoReflect.Descriptor instead.
 func (*StartOldTaskResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{320}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{325}
 }
 
 // CountWrittenRequest asks what was written into a project since some time (ADR-0064).
@@ -25886,7 +26342,7 @@ type CountWrittenRequest struct {
 
 func (x *CountWrittenRequest) Reset() {
 	*x = CountWrittenRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[321]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[326]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25898,7 +26354,7 @@ func (x *CountWrittenRequest) String() string {
 func (*CountWrittenRequest) ProtoMessage() {}
 
 func (x *CountWrittenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[321]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[326]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25911,7 +26367,7 @@ func (x *CountWrittenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountWrittenRequest.ProtoReflect.Descriptor instead.
 func (*CountWrittenRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{321}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{326}
 }
 
 func (x *CountWrittenRequest) GetAccount() string {
@@ -25950,7 +26406,7 @@ type CountWrittenResponse struct {
 
 func (x *CountWrittenResponse) Reset() {
 	*x = CountWrittenResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[322]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[327]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25962,7 +26418,7 @@ func (x *CountWrittenResponse) String() string {
 func (*CountWrittenResponse) ProtoMessage() {}
 
 func (x *CountWrittenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[322]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[327]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25975,7 +26431,7 @@ func (x *CountWrittenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountWrittenResponse.ProtoReflect.Descriptor instead.
 func (*CountWrittenResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{322}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{327}
 }
 
 func (x *CountWrittenResponse) GetFiles() uint64 {
@@ -26017,7 +26473,7 @@ type ReadOldTaskRequest struct {
 
 func (x *ReadOldTaskRequest) Reset() {
 	*x = ReadOldTaskRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[323]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[328]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26029,7 +26485,7 @@ func (x *ReadOldTaskRequest) String() string {
 func (*ReadOldTaskRequest) ProtoMessage() {}
 
 func (x *ReadOldTaskRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[323]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[328]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26042,7 +26498,7 @@ func (x *ReadOldTaskRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadOldTaskRequest.ProtoReflect.Descriptor instead.
 func (*ReadOldTaskRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{323}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{328}
 }
 
 func (x *ReadOldTaskRequest) GetId() string {
@@ -26068,7 +26524,7 @@ type ReadOldTaskResponse struct {
 
 func (x *ReadOldTaskResponse) Reset() {
 	*x = ReadOldTaskResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[324]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[329]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26080,7 +26536,7 @@ func (x *ReadOldTaskResponse) String() string {
 func (*ReadOldTaskResponse) ProtoMessage() {}
 
 func (x *ReadOldTaskResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[324]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[329]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26093,7 +26549,7 @@ func (x *ReadOldTaskResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadOldTaskResponse.ProtoReflect.Descriptor instead.
 func (*ReadOldTaskResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{324}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{329}
 }
 
 func (x *ReadOldTaskResponse) GetDone() bool {
@@ -26141,7 +26597,7 @@ type StartUnpackRequest struct {
 
 func (x *StartUnpackRequest) Reset() {
 	*x = StartUnpackRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[325]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[330]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26153,7 +26609,7 @@ func (x *StartUnpackRequest) String() string {
 func (*StartUnpackRequest) ProtoMessage() {}
 
 func (x *StartUnpackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[325]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[330]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26166,7 +26622,7 @@ func (x *StartUnpackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartUnpackRequest.ProtoReflect.Descriptor instead.
 func (*StartUnpackRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{325}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{330}
 }
 
 func (x *StartUnpackRequest) GetAccount() string {
@@ -26205,7 +26661,7 @@ type StartUnpackResponse struct {
 
 func (x *StartUnpackResponse) Reset() {
 	*x = StartUnpackResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[326]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[331]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26217,7 +26673,7 @@ func (x *StartUnpackResponse) String() string {
 func (*StartUnpackResponse) ProtoMessage() {}
 
 func (x *StartUnpackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[326]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[331]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26230,7 +26686,7 @@ func (x *StartUnpackResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartUnpackResponse.ProtoReflect.Descriptor instead.
 func (*StartUnpackResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{326}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{331}
 }
 
 // ReadUnpackRequest asks how the last one of a site does.
@@ -26244,7 +26700,7 @@ type ReadUnpackRequest struct {
 
 func (x *ReadUnpackRequest) Reset() {
 	*x = ReadUnpackRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[327]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[332]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26256,7 +26712,7 @@ func (x *ReadUnpackRequest) String() string {
 func (*ReadUnpackRequest) ProtoMessage() {}
 
 func (x *ReadUnpackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[327]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[332]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26269,7 +26725,7 @@ func (x *ReadUnpackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadUnpackRequest.ProtoReflect.Descriptor instead.
 func (*ReadUnpackRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{327}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{332}
 }
 
 func (x *ReadUnpackRequest) GetAccount() string {
@@ -26296,7 +26752,7 @@ type ReadUnpackResponse struct {
 
 func (x *ReadUnpackResponse) Reset() {
 	*x = ReadUnpackResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[328]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[333]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26308,7 +26764,7 @@ func (x *ReadUnpackResponse) String() string {
 func (*ReadUnpackResponse) ProtoMessage() {}
 
 func (x *ReadUnpackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[328]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[333]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26321,7 +26777,7 @@ func (x *ReadUnpackResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadUnpackResponse.ProtoReflect.Descriptor instead.
 func (*ReadUnpackResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{328}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{333}
 }
 
 func (x *ReadUnpackResponse) GetProgress() *UnpackProgress {
@@ -26355,7 +26811,7 @@ type UnpackProgress struct {
 
 func (x *UnpackProgress) Reset() {
 	*x = UnpackProgress{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[329]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[334]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26367,7 +26823,7 @@ func (x *UnpackProgress) String() string {
 func (*UnpackProgress) ProtoMessage() {}
 
 func (x *UnpackProgress) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[329]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[334]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26380,7 +26836,7 @@ func (x *UnpackProgress) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnpackProgress.ProtoReflect.Descriptor instead.
 func (*UnpackProgress) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{329}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{334}
 }
 
 func (x *UnpackProgress) GetState() UnpackProgress_State {
@@ -26467,7 +26923,7 @@ type FindDatabaseUsesRequest struct {
 
 func (x *FindDatabaseUsesRequest) Reset() {
 	*x = FindDatabaseUsesRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[330]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[335]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26479,7 +26935,7 @@ func (x *FindDatabaseUsesRequest) String() string {
 func (*FindDatabaseUsesRequest) ProtoMessage() {}
 
 func (x *FindDatabaseUsesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[330]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[335]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26492,7 +26948,7 @@ func (x *FindDatabaseUsesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindDatabaseUsesRequest.ProtoReflect.Descriptor instead.
 func (*FindDatabaseUsesRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{330}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{335}
 }
 
 func (x *FindDatabaseUsesRequest) GetAccount() string {
@@ -26525,7 +26981,7 @@ type FindDatabaseUsesResponse struct {
 
 func (x *FindDatabaseUsesResponse) Reset() {
 	*x = FindDatabaseUsesResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[331]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[336]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26537,7 +26993,7 @@ func (x *FindDatabaseUsesResponse) String() string {
 func (*FindDatabaseUsesResponse) ProtoMessage() {}
 
 func (x *FindDatabaseUsesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[331]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[336]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26550,7 +27006,7 @@ func (x *FindDatabaseUsesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindDatabaseUsesResponse.ProtoReflect.Descriptor instead.
 func (*FindDatabaseUsesResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{331}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{336}
 }
 
 func (x *FindDatabaseUsesResponse) GetUses() []*DatabaseUse {
@@ -26571,7 +27027,7 @@ type DatabaseUse struct {
 
 func (x *DatabaseUse) Reset() {
 	*x = DatabaseUse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[332]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[337]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26583,7 +27039,7 @@ func (x *DatabaseUse) String() string {
 func (*DatabaseUse) ProtoMessage() {}
 
 func (x *DatabaseUse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[332]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[337]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26596,7 +27052,7 @@ func (x *DatabaseUse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DatabaseUse.ProtoReflect.Descriptor instead.
 func (*DatabaseUse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{332}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{337}
 }
 
 func (x *DatabaseUse) GetSite() string {
@@ -26928,7 +27384,7 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\awelcome\x18\x01 \x01(\v2\x1b.innkeeper.agent.v1.WelcomeH\x00R\awelcome\x12G\n" +
 	"\rdesired_state\x18\x02 \x01(\v2 .innkeeper.agent.v1.DesiredStateH\x00R\fdesiredState\x12<\n" +
 	"\arequest\x18\x03 \x01(\v2 .innkeeper.agent.v1.AgentRequestH\x00R\arequestB\t\n" +
-	"\amessage\"\xc14\n" +
+	"\amessage\"\xaa5\n" +
 	"\fAgentRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x123\n" +
 	"\atimeout\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\atimeout\x12L\n" +
@@ -27021,8 +27477,9 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\vread_unpack\x18V \x01(\v2%.innkeeper.agent.v1.ReadUnpackRequestH\x00R\n" +
 	"readUnpack\x12[\n" +
 	"\x12find_database_uses\x18W \x01(\v2+.innkeeper.agent.v1.FindDatabaseUsesRequestH\x00R\x10findDatabaseUses\x12O\n" +
-	"\x0eread_held_mail\x18X \x01(\v2'.innkeeper.agent.v1.ReadHeldMailRequestH\x00R\freadHeldMailB\x06\n" +
-	"\x04body\"\xbe4\n" +
+	"\x0eread_held_mail\x18X \x01(\v2'.innkeeper.agent.v1.ReadHeldMailRequestH\x00R\freadHeldMail\x12g\n" +
+	"\x16compare_wordpress_copy\x18Y \x01(\v2/.innkeeper.agent.v1.CompareWordPressCopyRequestH\x00R\x14compareWordpressCopyB\x06\n" +
+	"\x04body\"\xa85\n" +
 	"\rAgentResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x126\n" +
 	"\x05error\x18\x02 \x01(\v2\x1e.innkeeper.agent.v1.AgentErrorH\x00R\x05error\x12M\n" +
@@ -27114,7 +27571,8 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\vread_unpack\x18V \x01(\v2&.innkeeper.agent.v1.ReadUnpackResponseH\x00R\n" +
 	"readUnpack\x12\\\n" +
 	"\x12find_database_uses\x18W \x01(\v2,.innkeeper.agent.v1.FindDatabaseUsesResponseH\x00R\x10findDatabaseUses\x12P\n" +
-	"\x0eread_held_mail\x18X \x01(\v2(.innkeeper.agent.v1.ReadHeldMailResponseH\x00R\freadHeldMailB\b\n" +
+	"\x0eread_held_mail\x18X \x01(\v2(.innkeeper.agent.v1.ReadHeldMailResponseH\x00R\freadHeldMail\x12h\n" +
+	"\x16compare_wordpress_copy\x18Y \x01(\v20.innkeeper.agent.v1.CompareWordPressCopyResponseH\x00R\x14compareWordpressCopyB\b\n" +
 	"\x06result\"\xd9\x01\n" +
 	"\n" +
 	"AgentError\x127\n" +
@@ -27299,13 +27757,14 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x06ticket\x18\x01 \x01(\tR\x06ticket\x129\n" +
 	"\n" +
 	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12\x19\n" +
-	"\bsite_url\x18\x03 \x01(\tR\asiteUrl\"\x80\x02\n" +
+	"\bsite_url\x18\x03 \x01(\tR\asiteUrl\"\xbc\x02\n" +
 	"\x18StartWordPressJobRequest\x12\x18\n" +
 	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x12\n" +
 	"\x04site\x18\x02 \x01(\tR\x04site\x12=\n" +
 	"\x06update\x18\x03 \x01(\v2#.innkeeper.agent.v1.WordPressUpdateH\x00R\x06update\x127\n" +
 	"\x04undo\x18\x04 \x01(\v2!.innkeeper.agent.v1.WordPressUndoH\x00R\x04undo\x127\n" +
-	"\x04move\x18\x05 \x01(\v2!.innkeeper.agent.v1.WordPressMoveH\x00R\x04moveB\x05\n" +
+	"\x04move\x18\x05 \x01(\v2!.innkeeper.agent.v1.WordPressMoveH\x00R\x04move\x12:\n" +
+	"\x05bring\x18\x06 \x01(\v2\".innkeeper.agent.v1.WordPressBringH\x00R\x05bringB\x05\n" +
 	"\x03job\"{\n" +
 	"\x0fWordPressUpdate\x12\x12\n" +
 	"\x04core\x18\x01 \x01(\bR\x04core\x12\x18\n" +
@@ -27314,8 +27773,39 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\ftranslations\x18\x04 \x01(\bR\ftranslations\"\x0f\n" +
 	"\rWordPressUndo\"!\n" +
 	"\rWordPressMove\x12\x10\n" +
-	"\x03url\x18\x01 \x01(\tR\x03url\"\x1b\n" +
-	"\x19StartWordPressJobResponse\"G\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\"R\n" +
+	"\x0eWordPressBring\x12\x12\n" +
+	"\x04copy\x18\x01 \x01(\tR\x04copy\x12\x18\n" +
+	"\achanges\x18\x02 \x03(\tR\achanges\x12\x12\n" +
+	"\x04over\x18\x03 \x03(\tR\x04over\"\x1b\n" +
+	"\x19StartWordPressJobResponse\"K\n" +
+	"\x1bCompareWordPressCopyRequest\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x12\n" +
+	"\x04site\x18\x02 \x01(\tR\x04site\"\xdb\x01\n" +
+	"\x1cCompareWordPressCopyResponse\x12=\n" +
+	"\achanges\x18\x01 \x03(\v2#.innkeeper.agent.v1.WordPressChangeR\achanges\x12\x12\n" +
+	"\x04more\x18\x02 \x01(\rR\x04more\x128\n" +
+	"\x05since\x18\x03 \x01(\v2\".innkeeper.agent.v1.WordPressSinceR\x05since\x12\x18\n" +
+	"\askipped\x18\x04 \x03(\tR\askipped\x12\x14\n" +
+	"\x05error\x18\x05 \x01(\tR\x05error\"r\n" +
+	"\x0eWordPressSince\x12\x16\n" +
+	"\x06orders\x18\x01 \x01(\rR\x06orders\x12\x1a\n" +
+	"\bcomments\x18\x02 \x01(\rR\bcomments\x12\x16\n" +
+	"\x06people\x18\x03 \x01(\rR\x06people\x12\x14\n" +
+	"\x05posts\x18\x04 \x01(\rR\x05posts\"\x80\x02\n" +
+	"\x0fWordPressChange\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12\x12\n" +
+	"\x04type\x18\x04 \x01(\tR\x04type\x12\x14\n" +
+	"\x05state\x18\x05 \x01(\tR\x05state\x12\x12\n" +
+	"\x04from\x18\x06 \x01(\tR\x04from\x12\x0e\n" +
+	"\x02to\x18\a \x01(\tR\x02to\x12\x14\n" +
+	"\x05count\x18\b \x01(\rR\x05count\x12!\n" +
+	"\flive_changed\x18\t \x01(\bR\vliveChanged\x12\x16\n" +
+	"\x06active\x18\n" +
+	" \x01(\tR\x06active\x12\x14\n" +
+	"\x05names\x18\v \x03(\tR\x05names\"G\n" +
 	"\x17ReadWordPressJobRequest\x12\x18\n" +
 	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x12\n" +
 	"\x04site\x18\x02 \x01(\tR\x04site\"\x8c\x01\n" +
@@ -28563,7 +29053,7 @@ func file_innkeeper_agent_v1_agent_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_agent_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 18)
-var file_innkeeper_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 333)
+var file_innkeeper_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 338)
 var file_innkeeper_agent_v1_agent_proto_goTypes = []any{
 	(ObjectState)(0),                      // 0: innkeeper.agent.v1.ObjectState
 	(FileFindingKind)(0),                  // 1: innkeeper.agent.v1.FileFindingKind
@@ -28674,258 +29164,263 @@ var file_innkeeper_agent_v1_agent_proto_goTypes = []any{
 	(*WordPressUpdate)(nil),               // 106: innkeeper.agent.v1.WordPressUpdate
 	(*WordPressUndo)(nil),                 // 107: innkeeper.agent.v1.WordPressUndo
 	(*WordPressMove)(nil),                 // 108: innkeeper.agent.v1.WordPressMove
-	(*StartWordPressJobResponse)(nil),     // 109: innkeeper.agent.v1.StartWordPressJobResponse
-	(*ReadWordPressJobRequest)(nil),       // 110: innkeeper.agent.v1.ReadWordPressJobRequest
-	(*ReadWordPressJobResponse)(nil),      // 111: innkeeper.agent.v1.ReadWordPressJobResponse
-	(*WordPressJob)(nil),                  // 112: innkeeper.agent.v1.WordPressJob
-	(*OpenTerminalRequest)(nil),           // 113: innkeeper.agent.v1.OpenTerminalRequest
-	(*OpenTerminalResponse)(nil),          // 114: innkeeper.agent.v1.OpenTerminalResponse
-	(*FileRequest)(nil),                   // 115: innkeeper.agent.v1.FileRequest
-	(*FilePath)(nil),                      // 116: innkeeper.agent.v1.FilePath
-	(*FindFiles)(nil),                     // 117: innkeeper.agent.v1.FindFiles
-	(*RenameFile)(nil),                    // 118: innkeeper.agent.v1.RenameFile
-	(*RemoveFile)(nil),                    // 119: innkeeper.agent.v1.RemoveFile
-	(*ChangeFileMode)(nil),                // 120: innkeeper.agent.v1.ChangeFileMode
-	(*ReadFile)(nil),                      // 121: innkeeper.agent.v1.ReadFile
-	(*WriteFile)(nil),                     // 122: innkeeper.agent.v1.WriteFile
-	(*FileResponse)(nil),                  // 123: innkeeper.agent.v1.FileResponse
-	(*FileEntry)(nil),                     // 124: innkeeper.agent.v1.FileEntry
-	(*TerminalSize)(nil),                  // 125: innkeeper.agent.v1.TerminalSize
-	(*TunnelRequest)(nil),                 // 126: innkeeper.agent.v1.TunnelRequest
-	(*TunnelResponse)(nil),                // 127: innkeeper.agent.v1.TunnelResponse
-	(*TunnelEnd)(nil),                     // 128: innkeeper.agent.v1.TunnelEnd
-	(*DatabaseSize)(nil),                  // 129: innkeeper.agent.v1.DatabaseSize
-	(*ReadSiteLogResponse)(nil),           // 130: innkeeper.agent.v1.ReadSiteLogResponse
-	(*DesiredState)(nil),                  // 131: innkeeper.agent.v1.DesiredState
-	(*DesiredObject)(nil),                 // 132: innkeeper.agent.v1.DesiredObject
-	(*FtpServerSpec)(nil),                 // 133: innkeeper.agent.v1.FtpServerSpec
-	(*VirusScannerSpec)(nil),              // 134: innkeeper.agent.v1.VirusScannerSpec
-	(*MailServerSpec)(nil),                // 135: innkeeper.agent.v1.MailServerSpec
-	(*MailLetGo)(nil),                     // 136: innkeeper.agent.v1.MailLetGo
-	(*MailRelay)(nil),                     // 137: innkeeper.agent.v1.MailRelay
-	(*MailProject)(nil),                   // 138: innkeeper.agent.v1.MailProject
-	(*MailDomainSpec)(nil),                // 139: innkeeper.agent.v1.MailDomainSpec
-	(*MailboxSpec)(nil),                   // 140: innkeeper.agent.v1.MailboxSpec
-	(*MailAddressSpec)(nil),               // 141: innkeeper.agent.v1.MailAddressSpec
-	(*ZoneSpec)(nil),                      // 142: innkeeper.agent.v1.ZoneSpec
-	(*ZoneKey)(nil),                       // 143: innkeeper.agent.v1.ZoneKey
-	(*ZoneCopy)(nil),                      // 144: innkeeper.agent.v1.ZoneCopy
-	(*ZoneRecords)(nil),                   // 145: innkeeper.agent.v1.ZoneRecords
-	(*AccountSpec)(nil),                   // 146: innkeeper.agent.v1.AccountSpec
-	(*FtpAccountSpec)(nil),                // 147: innkeeper.agent.v1.FtpAccountSpec
-	(*SshKey)(nil),                        // 148: innkeeper.agent.v1.SshKey
-	(*QuotasSpec)(nil),                    // 149: innkeeper.agent.v1.QuotasSpec
-	(*RestartNodeRequest)(nil),            // 150: innkeeper.agent.v1.RestartNodeRequest
-	(*RestartNodeResponse)(nil),           // 151: innkeeper.agent.v1.RestartNodeResponse
-	(*VisitSiteRequest)(nil),              // 152: innkeeper.agent.v1.VisitSiteRequest
-	(*VisitSiteResponse)(nil),             // 153: innkeeper.agent.v1.VisitSiteResponse
-	(*CheckFilesRequest)(nil),             // 154: innkeeper.agent.v1.CheckFilesRequest
-	(*FilePart)(nil),                      // 155: innkeeper.agent.v1.FilePart
-	(*CheckFilesResponse)(nil),            // 156: innkeeper.agent.v1.CheckFilesResponse
-	(*FoundVirus)(nil),                    // 157: innkeeper.agent.v1.FoundVirus
-	(*PrepareForSitesRequest)(nil),        // 158: innkeeper.agent.v1.PrepareForSitesRequest
-	(*PrepareForSitesResponse)(nil),       // 159: innkeeper.agent.v1.PrepareForSitesResponse
-	(*ReadSiteAttacksRequest)(nil),        // 160: innkeeper.agent.v1.ReadSiteAttacksRequest
-	(*ReadSiteAttacksResponse)(nil),       // 161: innkeeper.agent.v1.ReadSiteAttacksResponse
-	(*SiteAttack)(nil),                    // 162: innkeeper.agent.v1.SiteAttack
-	(*SiteAttackSign)(nil),                // 163: innkeeper.agent.v1.SiteAttackSign
-	(*EmptyPageCacheRequest)(nil),         // 164: innkeeper.agent.v1.EmptyPageCacheRequest
-	(*EmptyPageCacheResponse)(nil),        // 165: innkeeper.agent.v1.EmptyPageCacheResponse
-	(*FirewallSpec)(nil),                  // 166: innkeeper.agent.v1.FirewallSpec
-	(*GuardSpec)(nil),                     // 167: innkeeper.agent.v1.GuardSpec
-	(*GuardBan)(nil),                      // 168: innkeeper.agent.v1.GuardBan
-	(*FirewallPort)(nil),                  // 169: innkeeper.agent.v1.FirewallPort
-	(*TryFirewallRequest)(nil),            // 170: innkeeper.agent.v1.TryFirewallRequest
-	(*TryFirewallResponse)(nil),           // 171: innkeeper.agent.v1.TryFirewallResponse
-	(*EndFirewallTrialRequest)(nil),       // 172: innkeeper.agent.v1.EndFirewallTrialRequest
-	(*EndFirewallTrialResponse)(nil),      // 173: innkeeper.agent.v1.EndFirewallTrialResponse
-	(*ReadListenersRequest)(nil),          // 174: innkeeper.agent.v1.ReadListenersRequest
-	(*ReadListenersResponse)(nil),         // 175: innkeeper.agent.v1.ReadListenersResponse
-	(*EdgeSpec)(nil),                      // 176: innkeeper.agent.v1.EdgeSpec
-	(*SiteSpec)(nil),                      // 177: innkeeper.agent.v1.SiteSpec
-	(*SiteCopySpec)(nil),                  // 178: innkeeper.agent.v1.SiteCopySpec
-	(*SiteRulesSpec)(nil),                 // 179: innkeeper.agent.v1.SiteRulesSpec
-	(*SiteFilterExceptionSpec)(nil),       // 180: innkeeper.agent.v1.SiteFilterExceptionSpec
-	(*SiteRedirectSpec)(nil),              // 181: innkeeper.agent.v1.SiteRedirectSpec
-	(*SiteAccessSpec)(nil),                // 182: innkeeper.agent.v1.SiteAccessSpec
-	(*SiteAccessUserSpec)(nil),            // 183: innkeeper.agent.v1.SiteAccessUserSpec
-	(*SiteHeaderSpec)(nil),                // 184: innkeeper.agent.v1.SiteHeaderSpec
-	(*SitePathRoute)(nil),                 // 185: innkeeper.agent.v1.SitePathRoute
-	(*PhpSpec)(nil),                       // 186: innkeeper.agent.v1.PhpSpec
-	(*SiteDomain)(nil),                    // 187: innkeeper.agent.v1.SiteDomain
-	(*DatabaseSpec)(nil),                  // 188: innkeeper.agent.v1.DatabaseSpec
-	(*DatabaseUserSpec)(nil),              // 189: innkeeper.agent.v1.DatabaseUserSpec
-	(*DatabaseToolsSpec)(nil),             // 190: innkeeper.agent.v1.DatabaseToolsSpec
-	(*ProcessSpec)(nil),                   // 191: innkeeper.agent.v1.ProcessSpec
-	(*EnvironmentEntry)(nil),              // 192: innkeeper.agent.v1.EnvironmentEntry
-	(*SealedValue)(nil),                   // 193: innkeeper.agent.v1.SealedValue
-	(*AppInstallationSpec)(nil),           // 194: innkeeper.agent.v1.AppInstallationSpec
-	(*WordPressInstallation)(nil),         // 195: innkeeper.agent.v1.WordPressInstallation
-	(*WordPressCopy)(nil),                 // 196: innkeeper.agent.v1.WordPressCopy
-	(*LaravelInstallation)(nil),           // 197: innkeeper.agent.v1.LaravelInstallation
-	(*ContainerAppSpec)(nil),              // 198: innkeeper.agent.v1.ContainerAppSpec
-	(*ContainerServiceSpec)(nil),          // 199: innkeeper.agent.v1.ContainerServiceSpec
-	(*StringList)(nil),                    // 200: innkeeper.agent.v1.StringList
-	(*ContainerVariable)(nil),             // 201: innkeeper.agent.v1.ContainerVariable
-	(*ContainerPort)(nil),                 // 202: innkeeper.agent.v1.ContainerPort
-	(*ContainerMount)(nil),                // 203: innkeeper.agent.v1.ContainerMount
-	(*ContainerFile)(nil),                 // 204: innkeeper.agent.v1.ContainerFile
-	(*ContainerDependency)(nil),           // 205: innkeeper.agent.v1.ContainerDependency
-	(*ContainerHealthCheck)(nil),          // 206: innkeeper.agent.v1.ContainerHealthCheck
-	(*RegistryLoginSpec)(nil),             // 207: innkeeper.agent.v1.RegistryLoginSpec
-	(*DatabaseGrantSpec)(nil),             // 208: innkeeper.agent.v1.DatabaseGrantSpec
-	(*AccountLimits)(nil),                 // 209: innkeeper.agent.v1.AccountLimits
-	(*Welcome)(nil),                       // 210: innkeeper.agent.v1.Welcome
-	(*RenewCertificateRequest)(nil),       // 211: innkeeper.agent.v1.RenewCertificateRequest
-	(*RenewCertificateResponse)(nil),      // 212: innkeeper.agent.v1.RenewCertificateResponse
-	(*BackupPlace)(nil),                   // 213: innkeeper.agent.v1.BackupPlace
-	(*S3BackupPlace)(nil),                 // 214: innkeeper.agent.v1.S3BackupPlace
-	(*TryBackupPlaceRequest)(nil),         // 215: innkeeper.agent.v1.TryBackupPlaceRequest
-	(*TryBackupPlaceResponse)(nil),        // 216: innkeeper.agent.v1.TryBackupPlaceResponse
-	(*StartBackupRequest)(nil),            // 217: innkeeper.agent.v1.StartBackupRequest
-	(*BackupRetention)(nil),               // 218: innkeeper.agent.v1.BackupRetention
-	(*StartBackupResponse)(nil),           // 219: innkeeper.agent.v1.StartBackupResponse
-	(*StartOwnBackupRequest)(nil),         // 220: innkeeper.agent.v1.StartOwnBackupRequest
-	(*ReadBackupRequest)(nil),             // 221: innkeeper.agent.v1.ReadBackupRequest
-	(*ReadBackupResponse)(nil),            // 222: innkeeper.agent.v1.ReadBackupResponse
-	(*BackupResult)(nil),                  // 223: innkeeper.agent.v1.BackupResult
-	(*SnapshotList)(nil),                  // 224: innkeeper.agent.v1.SnapshotList
-	(*BackupSource)(nil),                  // 225: innkeeper.agent.v1.BackupSource
-	(*ListBackupFilesRequest)(nil),        // 226: innkeeper.agent.v1.ListBackupFilesRequest
-	(*ListBackupFilesResponse)(nil),       // 227: innkeeper.agent.v1.ListBackupFilesResponse
-	(*BackupFile)(nil),                    // 228: innkeeper.agent.v1.BackupFile
-	(*ListBackupMailboxesRequest)(nil),    // 229: innkeeper.agent.v1.ListBackupMailboxesRequest
-	(*ListBackupMailboxesResponse)(nil),   // 230: innkeeper.agent.v1.ListBackupMailboxesResponse
-	(*BackupMailbox)(nil),                 // 231: innkeeper.agent.v1.BackupMailbox
-	(*BackupMailFolder)(nil),              // 232: innkeeper.agent.v1.BackupMailFolder
-	(*StartRestoreRequest)(nil),           // 233: innkeeper.agent.v1.StartRestoreRequest
-	(*RestoreItem)(nil),                   // 234: innkeeper.agent.v1.RestoreItem
-	(*RestoreMailbox)(nil),                // 235: innkeeper.agent.v1.RestoreMailbox
-	(*RestoreDatabase)(nil),               // 236: innkeeper.agent.v1.RestoreDatabase
-	(*StartRestoreResponse)(nil),          // 237: innkeeper.agent.v1.StartRestoreResponse
-	(*ReadRestoreRequest)(nil),            // 238: innkeeper.agent.v1.ReadRestoreRequest
-	(*ReadRestoreResponse)(nil),           // 239: innkeeper.agent.v1.ReadRestoreResponse
-	(*RestoreResult)(nil),                 // 240: innkeeper.agent.v1.RestoreResult
-	(*DeleteRepositoryRequest)(nil),       // 241: innkeeper.agent.v1.DeleteRepositoryRequest
-	(*DeleteRepositoryResponse)(nil),      // 242: innkeeper.agent.v1.DeleteRepositoryResponse
-	(*DownloadBackupRequest)(nil),         // 243: innkeeper.agent.v1.DownloadBackupRequest
-	(*AllOfBackup)(nil),                   // 244: innkeeper.agent.v1.AllOfBackup
-	(*TextFile)(nil),                      // 245: innkeeper.agent.v1.TextFile
-	(*BackupDatabase)(nil),                // 246: innkeeper.agent.v1.BackupDatabase
-	(*DownloadBackupResponse)(nil),        // 247: innkeeper.agent.v1.DownloadBackupResponse
-	(*StartUpdateRequest)(nil),            // 248: innkeeper.agent.v1.StartUpdateRequest
-	(*StartUpdateResponse)(nil),           // 249: innkeeper.agent.v1.StartUpdateResponse
-	(*ReadUpdateRequest)(nil),             // 250: innkeeper.agent.v1.ReadUpdateRequest
-	(*ReadUpdateResponse)(nil),            // 251: innkeeper.agent.v1.ReadUpdateResponse
-	(*Update)(nil),                        // 252: innkeeper.agent.v1.Update
-	(*ListMessagesRequest)(nil),           // 253: innkeeper.agent.v1.ListMessagesRequest
-	(*ListMessagesResponse)(nil),          // 254: innkeeper.agent.v1.ListMessagesResponse
-	(*MailMessage)(nil),                   // 255: innkeeper.agent.v1.MailMessage
-	(*ListMailQueueRequest)(nil),          // 256: innkeeper.agent.v1.ListMailQueueRequest
-	(*ListMailQueueResponse)(nil),         // 257: innkeeper.agent.v1.ListMailQueueResponse
-	(*QueuedMessage)(nil),                 // 258: innkeeper.agent.v1.QueuedMessage
-	(*ChangeMailQueueRequest)(nil),        // 259: innkeeper.agent.v1.ChangeMailQueueRequest
-	(*ChangeMailQueueResponse)(nil),       // 260: innkeeper.agent.v1.ChangeMailQueueResponse
-	(*ReadMailReportsRequest)(nil),        // 261: innkeeper.agent.v1.ReadMailReportsRequest
-	(*ReadMailReportsResponse)(nil),       // 262: innkeeper.agent.v1.ReadMailReportsResponse
-	(*MailSource)(nil),                    // 263: innkeeper.agent.v1.MailSource
-	(*OpenMailboxRequest)(nil),            // 264: innkeeper.agent.v1.OpenMailboxRequest
-	(*OpenMailboxResponse)(nil),           // 265: innkeeper.agent.v1.OpenMailboxResponse
-	(*CloseMailboxRequest)(nil),           // 266: innkeeper.agent.v1.CloseMailboxRequest
-	(*CloseMailboxResponse)(nil),          // 267: innkeeper.agent.v1.CloseMailboxResponse
-	(*StartFileCheckRequest)(nil),         // 268: innkeeper.agent.v1.StartFileCheckRequest
-	(*StartFileCheckResponse)(nil),        // 269: innkeeper.agent.v1.StartFileCheckResponse
-	(*SetFileAsideRequest)(nil),           // 270: innkeeper.agent.v1.SetFileAsideRequest
-	(*SetFileAsideResponse)(nil),          // 271: innkeeper.agent.v1.SetFileAsideResponse
-	(*PutOriginalBackRequest)(nil),        // 272: innkeeper.agent.v1.PutOriginalBackRequest
-	(*PutOriginalBackResponse)(nil),       // 273: innkeeper.agent.v1.PutOriginalBackResponse
-	(*ListFilesAsideRequest)(nil),         // 274: innkeeper.agent.v1.ListFilesAsideRequest
-	(*ListFilesAsideResponse)(nil),        // 275: innkeeper.agent.v1.ListFilesAsideResponse
-	(*PutFileBackRequest)(nil),            // 276: innkeeper.agent.v1.PutFileBackRequest
-	(*PutFileBackResponse)(nil),           // 277: innkeeper.agent.v1.PutFileBackResponse
-	(*FileAside)(nil),                     // 278: innkeeper.agent.v1.FileAside
-	(*ListArrivalsRequest)(nil),           // 279: innkeeper.agent.v1.ListArrivalsRequest
-	(*ListArrivalsResponse)(nil),          // 280: innkeeper.agent.v1.ListArrivalsResponse
-	(*Arrival)(nil),                       // 281: innkeeper.agent.v1.Arrival
-	(*StartLookRequest)(nil),              // 282: innkeeper.agent.v1.StartLookRequest
-	(*UploadArchiveRequest)(nil),          // 283: innkeeper.agent.v1.UploadArchiveRequest
-	(*UploadArchiveResponse)(nil),         // 284: innkeeper.agent.v1.UploadArchiveResponse
-	(*OldAccount)(nil),                    // 285: innkeeper.agent.v1.OldAccount
-	(*StartLookResponse)(nil),             // 286: innkeeper.agent.v1.StartLookResponse
-	(*ReadLookRequest)(nil),               // 287: innkeeper.agent.v1.ReadLookRequest
-	(*ReadLookResponse)(nil),              // 288: innkeeper.agent.v1.ReadLookResponse
-	(*StartMoveRequest)(nil),              // 289: innkeeper.agent.v1.StartMoveRequest
-	(*MoveName)(nil),                      // 290: innkeeper.agent.v1.MoveName
-	(*MoveMailbox)(nil),                   // 291: innkeeper.agent.v1.MoveMailbox
-	(*MoveDatabase)(nil),                  // 292: innkeeper.agent.v1.MoveDatabase
-	(*MovePassword)(nil),                  // 293: innkeeper.agent.v1.MovePassword
-	(*StartMoveResponse)(nil),             // 294: innkeeper.agent.v1.StartMoveResponse
-	(*ReadMoveRequest)(nil),               // 295: innkeeper.agent.v1.ReadMoveRequest
-	(*ReadMoveResponse)(nil),              // 296: innkeeper.agent.v1.ReadMoveResponse
-	(*MoveResult)(nil),                    // 297: innkeeper.agent.v1.MoveResult
-	(*MovedName)(nil),                     // 298: innkeeper.agent.v1.MovedName
-	(*StartFetchRequest)(nil),             // 299: innkeeper.agent.v1.StartFetchRequest
-	(*StartFetchResponse)(nil),            // 300: innkeeper.agent.v1.StartFetchResponse
-	(*ReadFetchRequest)(nil),              // 301: innkeeper.agent.v1.ReadFetchRequest
-	(*ReadFetchResponse)(nil),             // 302: innkeeper.agent.v1.ReadFetchResponse
-	(*FetchResult)(nil),                   // 303: innkeeper.agent.v1.FetchResult
-	(*EndFetchRequest)(nil),               // 304: innkeeper.agent.v1.EndFetchRequest
-	(*EndFetchResponse)(nil),              // 305: innkeeper.agent.v1.EndFetchResponse
-	(*MovedMailbox)(nil),                  // 306: innkeeper.agent.v1.MovedMailbox
-	(*MoveLeft)(nil),                      // 307: innkeeper.agent.v1.MoveLeft
-	(*MovedDatabase)(nil),                 // 308: innkeeper.agent.v1.MovedDatabase
-	(*MovedPassword)(nil),                 // 309: innkeeper.agent.v1.MovedPassword
-	(*MovedCertificate)(nil),              // 310: innkeeper.agent.v1.MovedCertificate
-	(*DeleteArrivalRequest)(nil),          // 311: innkeeper.agent.v1.DeleteArrivalRequest
-	(*DeleteArrivalResponse)(nil),         // 312: innkeeper.agent.v1.DeleteArrivalResponse
-	(*ListFtpSessionsRequest)(nil),        // 313: innkeeper.agent.v1.ListFtpSessionsRequest
-	(*ListFtpSessionsResponse)(nil),       // 314: innkeeper.agent.v1.ListFtpSessionsResponse
-	(*FtpSession)(nil),                    // 315: innkeeper.agent.v1.FtpSession
-	(*EndFtpSessionRequest)(nil),          // 316: innkeeper.agent.v1.EndFtpSessionRequest
-	(*EndFtpSessionResponse)(nil),         // 317: innkeeper.agent.v1.EndFtpSessionResponse
-	(*OldServer)(nil),                     // 318: innkeeper.agent.v1.OldServer
-	(*MeetOldServerRequest)(nil),          // 319: innkeeper.agent.v1.MeetOldServerRequest
-	(*MeetOldServerResponse)(nil),         // 320: innkeeper.agent.v1.MeetOldServerResponse
-	(*StartOldServerListRequest)(nil),     // 321: innkeeper.agent.v1.StartOldServerListRequest
-	(*StartOldServerListResponse)(nil),    // 322: innkeeper.agent.v1.StartOldServerListResponse
-	(*ReadOldServerListRequest)(nil),      // 323: innkeeper.agent.v1.ReadOldServerListRequest
-	(*ReadOldServerListResponse)(nil),     // 324: innkeeper.agent.v1.ReadOldServerListResponse
-	(*ForgetOldServerRequest)(nil),        // 325: innkeeper.agent.v1.ForgetOldServerRequest
-	(*ForgetOldServerResponse)(nil),       // 326: innkeeper.agent.v1.ForgetOldServerResponse
-	(*StartComparisonRequest)(nil),        // 327: innkeeper.agent.v1.StartComparisonRequest
-	(*ComparisonSite)(nil),                // 328: innkeeper.agent.v1.ComparisonSite
-	(*StartComparisonResponse)(nil),       // 329: innkeeper.agent.v1.StartComparisonResponse
-	(*ReadComparisonRequest)(nil),         // 330: innkeeper.agent.v1.ReadComparisonRequest
-	(*ReadComparisonResponse)(nil),        // 331: innkeeper.agent.v1.ReadComparisonResponse
-	(*StartOldTaskRequest)(nil),           // 332: innkeeper.agent.v1.StartOldTaskRequest
-	(*ReadOldZones)(nil),                  // 333: innkeeper.agent.v1.ReadOldZones
-	(*ChangeOldZones)(nil),                // 334: innkeeper.agent.v1.ChangeOldZones
-	(*PauseOldAccount)(nil),               // 335: innkeeper.agent.v1.PauseOldAccount
-	(*LeadOldAccount)(nil),                // 336: innkeeper.agent.v1.LeadOldAccount
-	(*FreeOldAccount)(nil),                // 337: innkeeper.agent.v1.FreeOldAccount
-	(*StartOldTaskResponse)(nil),          // 338: innkeeper.agent.v1.StartOldTaskResponse
-	(*CountWrittenRequest)(nil),           // 339: innkeeper.agent.v1.CountWrittenRequest
-	(*CountWrittenResponse)(nil),          // 340: innkeeper.agent.v1.CountWrittenResponse
-	(*ReadOldTaskRequest)(nil),            // 341: innkeeper.agent.v1.ReadOldTaskRequest
-	(*ReadOldTaskResponse)(nil),           // 342: innkeeper.agent.v1.ReadOldTaskResponse
-	(*StartUnpackRequest)(nil),            // 343: innkeeper.agent.v1.StartUnpackRequest
-	(*StartUnpackResponse)(nil),           // 344: innkeeper.agent.v1.StartUnpackResponse
-	(*ReadUnpackRequest)(nil),             // 345: innkeeper.agent.v1.ReadUnpackRequest
-	(*ReadUnpackResponse)(nil),            // 346: innkeeper.agent.v1.ReadUnpackResponse
-	(*UnpackProgress)(nil),                // 347: innkeeper.agent.v1.UnpackProgress
-	(*FindDatabaseUsesRequest)(nil),       // 348: innkeeper.agent.v1.FindDatabaseUsesRequest
-	(*FindDatabaseUsesResponse)(nil),      // 349: innkeeper.agent.v1.FindDatabaseUsesResponse
-	(*DatabaseUse)(nil),                   // 350: innkeeper.agent.v1.DatabaseUse
-	(*v1.NodeFacts)(nil),                  // 351: innkeeper.node.v1.NodeFacts
-	(*timestamppb.Timestamp)(nil),         // 352: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),           // 353: google.protobuf.Duration
-	(v1.ServerService)(0),                 // 354: innkeeper.node.v1.ServerService
-	(*v1.EdgeCertificate)(nil),            // 355: innkeeper.node.v1.EdgeCertificate
-	(*v11.Listener)(nil),                  // 356: innkeeper.firewall.v1.Listener
-	(v11.Protocol)(0),                     // 357: innkeeper.firewall.v1.Protocol
+	(*WordPressBring)(nil),                // 109: innkeeper.agent.v1.WordPressBring
+	(*StartWordPressJobResponse)(nil),     // 110: innkeeper.agent.v1.StartWordPressJobResponse
+	(*CompareWordPressCopyRequest)(nil),   // 111: innkeeper.agent.v1.CompareWordPressCopyRequest
+	(*CompareWordPressCopyResponse)(nil),  // 112: innkeeper.agent.v1.CompareWordPressCopyResponse
+	(*WordPressSince)(nil),                // 113: innkeeper.agent.v1.WordPressSince
+	(*WordPressChange)(nil),               // 114: innkeeper.agent.v1.WordPressChange
+	(*ReadWordPressJobRequest)(nil),       // 115: innkeeper.agent.v1.ReadWordPressJobRequest
+	(*ReadWordPressJobResponse)(nil),      // 116: innkeeper.agent.v1.ReadWordPressJobResponse
+	(*WordPressJob)(nil),                  // 117: innkeeper.agent.v1.WordPressJob
+	(*OpenTerminalRequest)(nil),           // 118: innkeeper.agent.v1.OpenTerminalRequest
+	(*OpenTerminalResponse)(nil),          // 119: innkeeper.agent.v1.OpenTerminalResponse
+	(*FileRequest)(nil),                   // 120: innkeeper.agent.v1.FileRequest
+	(*FilePath)(nil),                      // 121: innkeeper.agent.v1.FilePath
+	(*FindFiles)(nil),                     // 122: innkeeper.agent.v1.FindFiles
+	(*RenameFile)(nil),                    // 123: innkeeper.agent.v1.RenameFile
+	(*RemoveFile)(nil),                    // 124: innkeeper.agent.v1.RemoveFile
+	(*ChangeFileMode)(nil),                // 125: innkeeper.agent.v1.ChangeFileMode
+	(*ReadFile)(nil),                      // 126: innkeeper.agent.v1.ReadFile
+	(*WriteFile)(nil),                     // 127: innkeeper.agent.v1.WriteFile
+	(*FileResponse)(nil),                  // 128: innkeeper.agent.v1.FileResponse
+	(*FileEntry)(nil),                     // 129: innkeeper.agent.v1.FileEntry
+	(*TerminalSize)(nil),                  // 130: innkeeper.agent.v1.TerminalSize
+	(*TunnelRequest)(nil),                 // 131: innkeeper.agent.v1.TunnelRequest
+	(*TunnelResponse)(nil),                // 132: innkeeper.agent.v1.TunnelResponse
+	(*TunnelEnd)(nil),                     // 133: innkeeper.agent.v1.TunnelEnd
+	(*DatabaseSize)(nil),                  // 134: innkeeper.agent.v1.DatabaseSize
+	(*ReadSiteLogResponse)(nil),           // 135: innkeeper.agent.v1.ReadSiteLogResponse
+	(*DesiredState)(nil),                  // 136: innkeeper.agent.v1.DesiredState
+	(*DesiredObject)(nil),                 // 137: innkeeper.agent.v1.DesiredObject
+	(*FtpServerSpec)(nil),                 // 138: innkeeper.agent.v1.FtpServerSpec
+	(*VirusScannerSpec)(nil),              // 139: innkeeper.agent.v1.VirusScannerSpec
+	(*MailServerSpec)(nil),                // 140: innkeeper.agent.v1.MailServerSpec
+	(*MailLetGo)(nil),                     // 141: innkeeper.agent.v1.MailLetGo
+	(*MailRelay)(nil),                     // 142: innkeeper.agent.v1.MailRelay
+	(*MailProject)(nil),                   // 143: innkeeper.agent.v1.MailProject
+	(*MailDomainSpec)(nil),                // 144: innkeeper.agent.v1.MailDomainSpec
+	(*MailboxSpec)(nil),                   // 145: innkeeper.agent.v1.MailboxSpec
+	(*MailAddressSpec)(nil),               // 146: innkeeper.agent.v1.MailAddressSpec
+	(*ZoneSpec)(nil),                      // 147: innkeeper.agent.v1.ZoneSpec
+	(*ZoneKey)(nil),                       // 148: innkeeper.agent.v1.ZoneKey
+	(*ZoneCopy)(nil),                      // 149: innkeeper.agent.v1.ZoneCopy
+	(*ZoneRecords)(nil),                   // 150: innkeeper.agent.v1.ZoneRecords
+	(*AccountSpec)(nil),                   // 151: innkeeper.agent.v1.AccountSpec
+	(*FtpAccountSpec)(nil),                // 152: innkeeper.agent.v1.FtpAccountSpec
+	(*SshKey)(nil),                        // 153: innkeeper.agent.v1.SshKey
+	(*QuotasSpec)(nil),                    // 154: innkeeper.agent.v1.QuotasSpec
+	(*RestartNodeRequest)(nil),            // 155: innkeeper.agent.v1.RestartNodeRequest
+	(*RestartNodeResponse)(nil),           // 156: innkeeper.agent.v1.RestartNodeResponse
+	(*VisitSiteRequest)(nil),              // 157: innkeeper.agent.v1.VisitSiteRequest
+	(*VisitSiteResponse)(nil),             // 158: innkeeper.agent.v1.VisitSiteResponse
+	(*CheckFilesRequest)(nil),             // 159: innkeeper.agent.v1.CheckFilesRequest
+	(*FilePart)(nil),                      // 160: innkeeper.agent.v1.FilePart
+	(*CheckFilesResponse)(nil),            // 161: innkeeper.agent.v1.CheckFilesResponse
+	(*FoundVirus)(nil),                    // 162: innkeeper.agent.v1.FoundVirus
+	(*PrepareForSitesRequest)(nil),        // 163: innkeeper.agent.v1.PrepareForSitesRequest
+	(*PrepareForSitesResponse)(nil),       // 164: innkeeper.agent.v1.PrepareForSitesResponse
+	(*ReadSiteAttacksRequest)(nil),        // 165: innkeeper.agent.v1.ReadSiteAttacksRequest
+	(*ReadSiteAttacksResponse)(nil),       // 166: innkeeper.agent.v1.ReadSiteAttacksResponse
+	(*SiteAttack)(nil),                    // 167: innkeeper.agent.v1.SiteAttack
+	(*SiteAttackSign)(nil),                // 168: innkeeper.agent.v1.SiteAttackSign
+	(*EmptyPageCacheRequest)(nil),         // 169: innkeeper.agent.v1.EmptyPageCacheRequest
+	(*EmptyPageCacheResponse)(nil),        // 170: innkeeper.agent.v1.EmptyPageCacheResponse
+	(*FirewallSpec)(nil),                  // 171: innkeeper.agent.v1.FirewallSpec
+	(*GuardSpec)(nil),                     // 172: innkeeper.agent.v1.GuardSpec
+	(*GuardBan)(nil),                      // 173: innkeeper.agent.v1.GuardBan
+	(*FirewallPort)(nil),                  // 174: innkeeper.agent.v1.FirewallPort
+	(*TryFirewallRequest)(nil),            // 175: innkeeper.agent.v1.TryFirewallRequest
+	(*TryFirewallResponse)(nil),           // 176: innkeeper.agent.v1.TryFirewallResponse
+	(*EndFirewallTrialRequest)(nil),       // 177: innkeeper.agent.v1.EndFirewallTrialRequest
+	(*EndFirewallTrialResponse)(nil),      // 178: innkeeper.agent.v1.EndFirewallTrialResponse
+	(*ReadListenersRequest)(nil),          // 179: innkeeper.agent.v1.ReadListenersRequest
+	(*ReadListenersResponse)(nil),         // 180: innkeeper.agent.v1.ReadListenersResponse
+	(*EdgeSpec)(nil),                      // 181: innkeeper.agent.v1.EdgeSpec
+	(*SiteSpec)(nil),                      // 182: innkeeper.agent.v1.SiteSpec
+	(*SiteCopySpec)(nil),                  // 183: innkeeper.agent.v1.SiteCopySpec
+	(*SiteRulesSpec)(nil),                 // 184: innkeeper.agent.v1.SiteRulesSpec
+	(*SiteFilterExceptionSpec)(nil),       // 185: innkeeper.agent.v1.SiteFilterExceptionSpec
+	(*SiteRedirectSpec)(nil),              // 186: innkeeper.agent.v1.SiteRedirectSpec
+	(*SiteAccessSpec)(nil),                // 187: innkeeper.agent.v1.SiteAccessSpec
+	(*SiteAccessUserSpec)(nil),            // 188: innkeeper.agent.v1.SiteAccessUserSpec
+	(*SiteHeaderSpec)(nil),                // 189: innkeeper.agent.v1.SiteHeaderSpec
+	(*SitePathRoute)(nil),                 // 190: innkeeper.agent.v1.SitePathRoute
+	(*PhpSpec)(nil),                       // 191: innkeeper.agent.v1.PhpSpec
+	(*SiteDomain)(nil),                    // 192: innkeeper.agent.v1.SiteDomain
+	(*DatabaseSpec)(nil),                  // 193: innkeeper.agent.v1.DatabaseSpec
+	(*DatabaseUserSpec)(nil),              // 194: innkeeper.agent.v1.DatabaseUserSpec
+	(*DatabaseToolsSpec)(nil),             // 195: innkeeper.agent.v1.DatabaseToolsSpec
+	(*ProcessSpec)(nil),                   // 196: innkeeper.agent.v1.ProcessSpec
+	(*EnvironmentEntry)(nil),              // 197: innkeeper.agent.v1.EnvironmentEntry
+	(*SealedValue)(nil),                   // 198: innkeeper.agent.v1.SealedValue
+	(*AppInstallationSpec)(nil),           // 199: innkeeper.agent.v1.AppInstallationSpec
+	(*WordPressInstallation)(nil),         // 200: innkeeper.agent.v1.WordPressInstallation
+	(*WordPressCopy)(nil),                 // 201: innkeeper.agent.v1.WordPressCopy
+	(*LaravelInstallation)(nil),           // 202: innkeeper.agent.v1.LaravelInstallation
+	(*ContainerAppSpec)(nil),              // 203: innkeeper.agent.v1.ContainerAppSpec
+	(*ContainerServiceSpec)(nil),          // 204: innkeeper.agent.v1.ContainerServiceSpec
+	(*StringList)(nil),                    // 205: innkeeper.agent.v1.StringList
+	(*ContainerVariable)(nil),             // 206: innkeeper.agent.v1.ContainerVariable
+	(*ContainerPort)(nil),                 // 207: innkeeper.agent.v1.ContainerPort
+	(*ContainerMount)(nil),                // 208: innkeeper.agent.v1.ContainerMount
+	(*ContainerFile)(nil),                 // 209: innkeeper.agent.v1.ContainerFile
+	(*ContainerDependency)(nil),           // 210: innkeeper.agent.v1.ContainerDependency
+	(*ContainerHealthCheck)(nil),          // 211: innkeeper.agent.v1.ContainerHealthCheck
+	(*RegistryLoginSpec)(nil),             // 212: innkeeper.agent.v1.RegistryLoginSpec
+	(*DatabaseGrantSpec)(nil),             // 213: innkeeper.agent.v1.DatabaseGrantSpec
+	(*AccountLimits)(nil),                 // 214: innkeeper.agent.v1.AccountLimits
+	(*Welcome)(nil),                       // 215: innkeeper.agent.v1.Welcome
+	(*RenewCertificateRequest)(nil),       // 216: innkeeper.agent.v1.RenewCertificateRequest
+	(*RenewCertificateResponse)(nil),      // 217: innkeeper.agent.v1.RenewCertificateResponse
+	(*BackupPlace)(nil),                   // 218: innkeeper.agent.v1.BackupPlace
+	(*S3BackupPlace)(nil),                 // 219: innkeeper.agent.v1.S3BackupPlace
+	(*TryBackupPlaceRequest)(nil),         // 220: innkeeper.agent.v1.TryBackupPlaceRequest
+	(*TryBackupPlaceResponse)(nil),        // 221: innkeeper.agent.v1.TryBackupPlaceResponse
+	(*StartBackupRequest)(nil),            // 222: innkeeper.agent.v1.StartBackupRequest
+	(*BackupRetention)(nil),               // 223: innkeeper.agent.v1.BackupRetention
+	(*StartBackupResponse)(nil),           // 224: innkeeper.agent.v1.StartBackupResponse
+	(*StartOwnBackupRequest)(nil),         // 225: innkeeper.agent.v1.StartOwnBackupRequest
+	(*ReadBackupRequest)(nil),             // 226: innkeeper.agent.v1.ReadBackupRequest
+	(*ReadBackupResponse)(nil),            // 227: innkeeper.agent.v1.ReadBackupResponse
+	(*BackupResult)(nil),                  // 228: innkeeper.agent.v1.BackupResult
+	(*SnapshotList)(nil),                  // 229: innkeeper.agent.v1.SnapshotList
+	(*BackupSource)(nil),                  // 230: innkeeper.agent.v1.BackupSource
+	(*ListBackupFilesRequest)(nil),        // 231: innkeeper.agent.v1.ListBackupFilesRequest
+	(*ListBackupFilesResponse)(nil),       // 232: innkeeper.agent.v1.ListBackupFilesResponse
+	(*BackupFile)(nil),                    // 233: innkeeper.agent.v1.BackupFile
+	(*ListBackupMailboxesRequest)(nil),    // 234: innkeeper.agent.v1.ListBackupMailboxesRequest
+	(*ListBackupMailboxesResponse)(nil),   // 235: innkeeper.agent.v1.ListBackupMailboxesResponse
+	(*BackupMailbox)(nil),                 // 236: innkeeper.agent.v1.BackupMailbox
+	(*BackupMailFolder)(nil),              // 237: innkeeper.agent.v1.BackupMailFolder
+	(*StartRestoreRequest)(nil),           // 238: innkeeper.agent.v1.StartRestoreRequest
+	(*RestoreItem)(nil),                   // 239: innkeeper.agent.v1.RestoreItem
+	(*RestoreMailbox)(nil),                // 240: innkeeper.agent.v1.RestoreMailbox
+	(*RestoreDatabase)(nil),               // 241: innkeeper.agent.v1.RestoreDatabase
+	(*StartRestoreResponse)(nil),          // 242: innkeeper.agent.v1.StartRestoreResponse
+	(*ReadRestoreRequest)(nil),            // 243: innkeeper.agent.v1.ReadRestoreRequest
+	(*ReadRestoreResponse)(nil),           // 244: innkeeper.agent.v1.ReadRestoreResponse
+	(*RestoreResult)(nil),                 // 245: innkeeper.agent.v1.RestoreResult
+	(*DeleteRepositoryRequest)(nil),       // 246: innkeeper.agent.v1.DeleteRepositoryRequest
+	(*DeleteRepositoryResponse)(nil),      // 247: innkeeper.agent.v1.DeleteRepositoryResponse
+	(*DownloadBackupRequest)(nil),         // 248: innkeeper.agent.v1.DownloadBackupRequest
+	(*AllOfBackup)(nil),                   // 249: innkeeper.agent.v1.AllOfBackup
+	(*TextFile)(nil),                      // 250: innkeeper.agent.v1.TextFile
+	(*BackupDatabase)(nil),                // 251: innkeeper.agent.v1.BackupDatabase
+	(*DownloadBackupResponse)(nil),        // 252: innkeeper.agent.v1.DownloadBackupResponse
+	(*StartUpdateRequest)(nil),            // 253: innkeeper.agent.v1.StartUpdateRequest
+	(*StartUpdateResponse)(nil),           // 254: innkeeper.agent.v1.StartUpdateResponse
+	(*ReadUpdateRequest)(nil),             // 255: innkeeper.agent.v1.ReadUpdateRequest
+	(*ReadUpdateResponse)(nil),            // 256: innkeeper.agent.v1.ReadUpdateResponse
+	(*Update)(nil),                        // 257: innkeeper.agent.v1.Update
+	(*ListMessagesRequest)(nil),           // 258: innkeeper.agent.v1.ListMessagesRequest
+	(*ListMessagesResponse)(nil),          // 259: innkeeper.agent.v1.ListMessagesResponse
+	(*MailMessage)(nil),                   // 260: innkeeper.agent.v1.MailMessage
+	(*ListMailQueueRequest)(nil),          // 261: innkeeper.agent.v1.ListMailQueueRequest
+	(*ListMailQueueResponse)(nil),         // 262: innkeeper.agent.v1.ListMailQueueResponse
+	(*QueuedMessage)(nil),                 // 263: innkeeper.agent.v1.QueuedMessage
+	(*ChangeMailQueueRequest)(nil),        // 264: innkeeper.agent.v1.ChangeMailQueueRequest
+	(*ChangeMailQueueResponse)(nil),       // 265: innkeeper.agent.v1.ChangeMailQueueResponse
+	(*ReadMailReportsRequest)(nil),        // 266: innkeeper.agent.v1.ReadMailReportsRequest
+	(*ReadMailReportsResponse)(nil),       // 267: innkeeper.agent.v1.ReadMailReportsResponse
+	(*MailSource)(nil),                    // 268: innkeeper.agent.v1.MailSource
+	(*OpenMailboxRequest)(nil),            // 269: innkeeper.agent.v1.OpenMailboxRequest
+	(*OpenMailboxResponse)(nil),           // 270: innkeeper.agent.v1.OpenMailboxResponse
+	(*CloseMailboxRequest)(nil),           // 271: innkeeper.agent.v1.CloseMailboxRequest
+	(*CloseMailboxResponse)(nil),          // 272: innkeeper.agent.v1.CloseMailboxResponse
+	(*StartFileCheckRequest)(nil),         // 273: innkeeper.agent.v1.StartFileCheckRequest
+	(*StartFileCheckResponse)(nil),        // 274: innkeeper.agent.v1.StartFileCheckResponse
+	(*SetFileAsideRequest)(nil),           // 275: innkeeper.agent.v1.SetFileAsideRequest
+	(*SetFileAsideResponse)(nil),          // 276: innkeeper.agent.v1.SetFileAsideResponse
+	(*PutOriginalBackRequest)(nil),        // 277: innkeeper.agent.v1.PutOriginalBackRequest
+	(*PutOriginalBackResponse)(nil),       // 278: innkeeper.agent.v1.PutOriginalBackResponse
+	(*ListFilesAsideRequest)(nil),         // 279: innkeeper.agent.v1.ListFilesAsideRequest
+	(*ListFilesAsideResponse)(nil),        // 280: innkeeper.agent.v1.ListFilesAsideResponse
+	(*PutFileBackRequest)(nil),            // 281: innkeeper.agent.v1.PutFileBackRequest
+	(*PutFileBackResponse)(nil),           // 282: innkeeper.agent.v1.PutFileBackResponse
+	(*FileAside)(nil),                     // 283: innkeeper.agent.v1.FileAside
+	(*ListArrivalsRequest)(nil),           // 284: innkeeper.agent.v1.ListArrivalsRequest
+	(*ListArrivalsResponse)(nil),          // 285: innkeeper.agent.v1.ListArrivalsResponse
+	(*Arrival)(nil),                       // 286: innkeeper.agent.v1.Arrival
+	(*StartLookRequest)(nil),              // 287: innkeeper.agent.v1.StartLookRequest
+	(*UploadArchiveRequest)(nil),          // 288: innkeeper.agent.v1.UploadArchiveRequest
+	(*UploadArchiveResponse)(nil),         // 289: innkeeper.agent.v1.UploadArchiveResponse
+	(*OldAccount)(nil),                    // 290: innkeeper.agent.v1.OldAccount
+	(*StartLookResponse)(nil),             // 291: innkeeper.agent.v1.StartLookResponse
+	(*ReadLookRequest)(nil),               // 292: innkeeper.agent.v1.ReadLookRequest
+	(*ReadLookResponse)(nil),              // 293: innkeeper.agent.v1.ReadLookResponse
+	(*StartMoveRequest)(nil),              // 294: innkeeper.agent.v1.StartMoveRequest
+	(*MoveName)(nil),                      // 295: innkeeper.agent.v1.MoveName
+	(*MoveMailbox)(nil),                   // 296: innkeeper.agent.v1.MoveMailbox
+	(*MoveDatabase)(nil),                  // 297: innkeeper.agent.v1.MoveDatabase
+	(*MovePassword)(nil),                  // 298: innkeeper.agent.v1.MovePassword
+	(*StartMoveResponse)(nil),             // 299: innkeeper.agent.v1.StartMoveResponse
+	(*ReadMoveRequest)(nil),               // 300: innkeeper.agent.v1.ReadMoveRequest
+	(*ReadMoveResponse)(nil),              // 301: innkeeper.agent.v1.ReadMoveResponse
+	(*MoveResult)(nil),                    // 302: innkeeper.agent.v1.MoveResult
+	(*MovedName)(nil),                     // 303: innkeeper.agent.v1.MovedName
+	(*StartFetchRequest)(nil),             // 304: innkeeper.agent.v1.StartFetchRequest
+	(*StartFetchResponse)(nil),            // 305: innkeeper.agent.v1.StartFetchResponse
+	(*ReadFetchRequest)(nil),              // 306: innkeeper.agent.v1.ReadFetchRequest
+	(*ReadFetchResponse)(nil),             // 307: innkeeper.agent.v1.ReadFetchResponse
+	(*FetchResult)(nil),                   // 308: innkeeper.agent.v1.FetchResult
+	(*EndFetchRequest)(nil),               // 309: innkeeper.agent.v1.EndFetchRequest
+	(*EndFetchResponse)(nil),              // 310: innkeeper.agent.v1.EndFetchResponse
+	(*MovedMailbox)(nil),                  // 311: innkeeper.agent.v1.MovedMailbox
+	(*MoveLeft)(nil),                      // 312: innkeeper.agent.v1.MoveLeft
+	(*MovedDatabase)(nil),                 // 313: innkeeper.agent.v1.MovedDatabase
+	(*MovedPassword)(nil),                 // 314: innkeeper.agent.v1.MovedPassword
+	(*MovedCertificate)(nil),              // 315: innkeeper.agent.v1.MovedCertificate
+	(*DeleteArrivalRequest)(nil),          // 316: innkeeper.agent.v1.DeleteArrivalRequest
+	(*DeleteArrivalResponse)(nil),         // 317: innkeeper.agent.v1.DeleteArrivalResponse
+	(*ListFtpSessionsRequest)(nil),        // 318: innkeeper.agent.v1.ListFtpSessionsRequest
+	(*ListFtpSessionsResponse)(nil),       // 319: innkeeper.agent.v1.ListFtpSessionsResponse
+	(*FtpSession)(nil),                    // 320: innkeeper.agent.v1.FtpSession
+	(*EndFtpSessionRequest)(nil),          // 321: innkeeper.agent.v1.EndFtpSessionRequest
+	(*EndFtpSessionResponse)(nil),         // 322: innkeeper.agent.v1.EndFtpSessionResponse
+	(*OldServer)(nil),                     // 323: innkeeper.agent.v1.OldServer
+	(*MeetOldServerRequest)(nil),          // 324: innkeeper.agent.v1.MeetOldServerRequest
+	(*MeetOldServerResponse)(nil),         // 325: innkeeper.agent.v1.MeetOldServerResponse
+	(*StartOldServerListRequest)(nil),     // 326: innkeeper.agent.v1.StartOldServerListRequest
+	(*StartOldServerListResponse)(nil),    // 327: innkeeper.agent.v1.StartOldServerListResponse
+	(*ReadOldServerListRequest)(nil),      // 328: innkeeper.agent.v1.ReadOldServerListRequest
+	(*ReadOldServerListResponse)(nil),     // 329: innkeeper.agent.v1.ReadOldServerListResponse
+	(*ForgetOldServerRequest)(nil),        // 330: innkeeper.agent.v1.ForgetOldServerRequest
+	(*ForgetOldServerResponse)(nil),       // 331: innkeeper.agent.v1.ForgetOldServerResponse
+	(*StartComparisonRequest)(nil),        // 332: innkeeper.agent.v1.StartComparisonRequest
+	(*ComparisonSite)(nil),                // 333: innkeeper.agent.v1.ComparisonSite
+	(*StartComparisonResponse)(nil),       // 334: innkeeper.agent.v1.StartComparisonResponse
+	(*ReadComparisonRequest)(nil),         // 335: innkeeper.agent.v1.ReadComparisonRequest
+	(*ReadComparisonResponse)(nil),        // 336: innkeeper.agent.v1.ReadComparisonResponse
+	(*StartOldTaskRequest)(nil),           // 337: innkeeper.agent.v1.StartOldTaskRequest
+	(*ReadOldZones)(nil),                  // 338: innkeeper.agent.v1.ReadOldZones
+	(*ChangeOldZones)(nil),                // 339: innkeeper.agent.v1.ChangeOldZones
+	(*PauseOldAccount)(nil),               // 340: innkeeper.agent.v1.PauseOldAccount
+	(*LeadOldAccount)(nil),                // 341: innkeeper.agent.v1.LeadOldAccount
+	(*FreeOldAccount)(nil),                // 342: innkeeper.agent.v1.FreeOldAccount
+	(*StartOldTaskResponse)(nil),          // 343: innkeeper.agent.v1.StartOldTaskResponse
+	(*CountWrittenRequest)(nil),           // 344: innkeeper.agent.v1.CountWrittenRequest
+	(*CountWrittenResponse)(nil),          // 345: innkeeper.agent.v1.CountWrittenResponse
+	(*ReadOldTaskRequest)(nil),            // 346: innkeeper.agent.v1.ReadOldTaskRequest
+	(*ReadOldTaskResponse)(nil),           // 347: innkeeper.agent.v1.ReadOldTaskResponse
+	(*StartUnpackRequest)(nil),            // 348: innkeeper.agent.v1.StartUnpackRequest
+	(*StartUnpackResponse)(nil),           // 349: innkeeper.agent.v1.StartUnpackResponse
+	(*ReadUnpackRequest)(nil),             // 350: innkeeper.agent.v1.ReadUnpackRequest
+	(*ReadUnpackResponse)(nil),            // 351: innkeeper.agent.v1.ReadUnpackResponse
+	(*UnpackProgress)(nil),                // 352: innkeeper.agent.v1.UnpackProgress
+	(*FindDatabaseUsesRequest)(nil),       // 353: innkeeper.agent.v1.FindDatabaseUsesRequest
+	(*FindDatabaseUsesResponse)(nil),      // 354: innkeeper.agent.v1.FindDatabaseUsesResponse
+	(*DatabaseUse)(nil),                   // 355: innkeeper.agent.v1.DatabaseUse
+	(*v1.NodeFacts)(nil),                  // 356: innkeeper.node.v1.NodeFacts
+	(*timestamppb.Timestamp)(nil),         // 357: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),           // 358: google.protobuf.Duration
+	(v1.ServerService)(0),                 // 359: innkeeper.node.v1.ServerService
+	(*v1.EdgeCertificate)(nil),            // 360: innkeeper.node.v1.EdgeCertificate
+	(*v11.Listener)(nil),                  // 361: innkeeper.firewall.v1.Listener
+	(v11.Protocol)(0),                     // 362: innkeeper.firewall.v1.Protocol
 }
 var file_innkeeper_agent_v1_agent_proto_depIdxs = []int32{
-	351, // 0: innkeeper.agent.v1.EnrollRequest.facts:type_name -> innkeeper.node.v1.NodeFacts
+	356, // 0: innkeeper.agent.v1.EnrollRequest.facts:type_name -> innkeeper.node.v1.NodeFacts
 	33,  // 1: innkeeper.agent.v1.ConnectRequest.hello:type_name -> innkeeper.agent.v1.Hello
 	34,  // 2: innkeeper.agent.v1.ConnectRequest.heartbeat:type_name -> innkeeper.agent.v1.Heartbeat
 	35,  // 3: innkeeper.agent.v1.ConnectRequest.facts_changed:type_name -> innkeeper.agent.v1.FactsChanged
@@ -28937,23 +29432,23 @@ var file_innkeeper_agent_v1_agent_proto_depIdxs = []int32{
 	22,  // 9: innkeeper.agent.v1.SignInReport.attempts:type_name -> innkeeper.agent.v1.SignInAttempts
 	26,  // 10: innkeeper.agent.v1.MetricsReport.samples:type_name -> innkeeper.agent.v1.MetricsSample
 	24,  // 11: innkeeper.agent.v1.MetricsReport.site_checks:type_name -> innkeeper.agent.v1.SiteCheck
-	352, // 12: innkeeper.agent.v1.SiteCheck.at:type_name -> google.protobuf.Timestamp
-	353, // 13: innkeeper.agent.v1.SiteCheck.took:type_name -> google.protobuf.Duration
+	357, // 12: innkeeper.agent.v1.SiteCheck.at:type_name -> google.protobuf.Timestamp
+	358, // 13: innkeeper.agent.v1.SiteCheck.took:type_name -> google.protobuf.Duration
 	25,  // 14: innkeeper.agent.v1.SiteCheck.face:type_name -> innkeeper.agent.v1.SiteFace
-	352, // 15: innkeeper.agent.v1.MetricsSample.at:type_name -> google.protobuf.Timestamp
-	353, // 16: innkeeper.agent.v1.MetricsSample.measured:type_name -> google.protobuf.Duration
+	357, // 15: innkeeper.agent.v1.MetricsSample.at:type_name -> google.protobuf.Timestamp
+	358, // 16: innkeeper.agent.v1.MetricsSample.measured:type_name -> google.protobuf.Duration
 	28,  // 17: innkeeper.agent.v1.MetricsSample.server:type_name -> innkeeper.agent.v1.ServerSample
 	31,  // 18: innkeeper.agent.v1.MetricsSample.projects:type_name -> innkeeper.agent.v1.ProjectSample
 	27,  // 19: innkeeper.agent.v1.MetricsSample.sites:type_name -> innkeeper.agent.v1.SiteSample
 	29,  // 20: innkeeper.agent.v1.ServerSample.disks:type_name -> innkeeper.agent.v1.DiskSpace
 	30,  // 21: innkeeper.agent.v1.ServerSample.services:type_name -> innkeeper.agent.v1.ServiceSample
-	354, // 22: innkeeper.agent.v1.ServiceSample.service:type_name -> innkeeper.node.v1.ServerService
-	353, // 23: innkeeper.agent.v1.ProjectSample.cpu:type_name -> google.protobuf.Duration
+	359, // 22: innkeeper.agent.v1.ServiceSample.service:type_name -> innkeeper.node.v1.ServerService
+	358, // 23: innkeeper.agent.v1.ProjectSample.cpu:type_name -> google.protobuf.Duration
 	32,  // 24: innkeeper.agent.v1.ProjectSample.disk:type_name -> innkeeper.agent.v1.DiskUse
-	353, // 25: innkeeper.agent.v1.ProjectSample.slowed:type_name -> google.protobuf.Duration
-	353, // 26: innkeeper.agent.v1.ProjectSample.connections_full:type_name -> google.protobuf.Duration
-	351, // 27: innkeeper.agent.v1.Hello.facts:type_name -> innkeeper.node.v1.NodeFacts
-	351, // 28: innkeeper.agent.v1.FactsChanged.facts:type_name -> innkeeper.node.v1.NodeFacts
+	358, // 25: innkeeper.agent.v1.ProjectSample.slowed:type_name -> google.protobuf.Duration
+	358, // 26: innkeeper.agent.v1.ProjectSample.connections_full:type_name -> google.protobuf.Duration
+	356, // 27: innkeeper.agent.v1.Hello.facts:type_name -> innkeeper.node.v1.NodeFacts
+	356, // 28: innkeeper.agent.v1.FactsChanged.facts:type_name -> innkeeper.node.v1.NodeFacts
 	0,   // 29: innkeeper.agent.v1.ObjectStatus.state:type_name -> innkeeper.agent.v1.ObjectState
 	50,  // 30: innkeeper.agent.v1.ObjectStatus.edge:type_name -> innkeeper.agent.v1.EdgeReport
 	54,  // 31: innkeeper.agent.v1.ObjectStatus.container_app:type_name -> innkeeper.agent.v1.ContainerAppReport
@@ -28965,42 +29460,42 @@ var file_innkeeper_agent_v1_agent_proto_depIdxs = []int32{
 	40,  // 37: innkeeper.agent.v1.ObjectStatus.virus_scanner:type_name -> innkeeper.agent.v1.VirusScannerReport
 	38,  // 38: innkeeper.agent.v1.ObjectStatus.ftp_server:type_name -> innkeeper.agent.v1.FtpServerReport
 	39,  // 39: innkeeper.agent.v1.FtpServerReport.uses:type_name -> innkeeper.agent.v1.FtpAccountUse
-	352, // 40: innkeeper.agent.v1.VirusScannerReport.signatures_at:type_name -> google.protobuf.Timestamp
-	352, // 41: innkeeper.agent.v1.FileCheckReport.looked_at:type_name -> google.protobuf.Timestamp
+	357, // 40: innkeeper.agent.v1.VirusScannerReport.signatures_at:type_name -> google.protobuf.Timestamp
+	357, // 41: innkeeper.agent.v1.FileCheckReport.looked_at:type_name -> google.protobuf.Timestamp
 	42,  // 42: innkeeper.agent.v1.FileCheckReport.findings:type_name -> innkeeper.agent.v1.FileFinding
 	43,  // 43: innkeeper.agent.v1.FileCheckReport.items:type_name -> innkeeper.agent.v1.PublishedItem
 	1,   // 44: innkeeper.agent.v1.FileFinding.kind:type_name -> innkeeper.agent.v1.FileFindingKind
 	2,   // 45: innkeeper.agent.v1.FileFinding.signs:type_name -> innkeeper.agent.v1.FileSign
-	352, // 46: innkeeper.agent.v1.FileFinding.changed_at:type_name -> google.protobuf.Timestamp
+	357, // 46: innkeeper.agent.v1.FileFinding.changed_at:type_name -> google.protobuf.Timestamp
 	3,   // 47: innkeeper.agent.v1.PublishedItem.kind:type_name -> innkeeper.agent.v1.PublishedKind
 	48,  // 48: innkeeper.agent.v1.MailDomainReport.mailboxes:type_name -> innkeeper.agent.v1.MailboxUse
-	352, // 49: innkeeper.agent.v1.MailDomainReport.counted_at:type_name -> google.protobuf.Timestamp
+	357, // 49: innkeeper.agent.v1.MailDomainReport.counted_at:type_name -> google.protobuf.Timestamp
 	47,  // 50: innkeeper.agent.v1.MailServerReport.stops:type_name -> innkeeper.agent.v1.MailStop
 	46,  // 51: innkeeper.agent.v1.MailServerReport.lists:type_name -> innkeeper.agent.v1.MailListing
 	4,   // 52: innkeeper.agent.v1.MailListing.state:type_name -> innkeeper.agent.v1.MailListState
-	352, // 53: innkeeper.agent.v1.MailListing.at:type_name -> google.protobuf.Timestamp
-	352, // 54: innkeeper.agent.v1.MailStop.at:type_name -> google.protobuf.Timestamp
+	357, // 53: innkeeper.agent.v1.MailListing.at:type_name -> google.protobuf.Timestamp
+	357, // 54: innkeeper.agent.v1.MailStop.at:type_name -> google.protobuf.Timestamp
 	5,   // 55: innkeeper.agent.v1.MailStop.reason:type_name -> innkeeper.agent.v1.MailStopReason
 	49,  // 56: innkeeper.agent.v1.MailboxUse.passwords:type_name -> innkeeper.agent.v1.PasswordUse
-	355, // 57: innkeeper.agent.v1.EdgeReport.certificates:type_name -> innkeeper.node.v1.EdgeCertificate
+	360, // 57: innkeeper.agent.v1.EdgeReport.certificates:type_name -> innkeeper.node.v1.EdgeCertificate
 	51,  // 58: innkeeper.agent.v1.EdgeReport.challenges:type_name -> innkeeper.agent.v1.DnsChallenge
-	169, // 59: innkeeper.agent.v1.FirewallReport.other_closed:type_name -> innkeeper.agent.v1.FirewallPort
-	356, // 60: innkeeper.agent.v1.FirewallReport.listeners:type_name -> innkeeper.firewall.v1.Listener
+	174, // 59: innkeeper.agent.v1.FirewallReport.other_closed:type_name -> innkeeper.agent.v1.FirewallPort
+	361, // 60: innkeeper.agent.v1.FirewallReport.listeners:type_name -> innkeeper.firewall.v1.Listener
 	56,  // 61: innkeeper.agent.v1.ContainerAppReport.services:type_name -> innkeeper.agent.v1.ContainerServiceStatus
 	55,  // 62: innkeeper.agent.v1.ContainerAppReport.image_update:type_name -> innkeeper.agent.v1.ImageUpdate
 	12,  // 63: innkeeper.agent.v1.ImageUpdate.state:type_name -> innkeeper.agent.v1.ImageUpdate.State
-	352, // 64: innkeeper.agent.v1.ImageUpdate.at:type_name -> google.protobuf.Timestamp
+	357, // 64: innkeeper.agent.v1.ImageUpdate.at:type_name -> google.protobuf.Timestamp
 	13,  // 65: innkeeper.agent.v1.ContainerServiceStatus.state:type_name -> innkeeper.agent.v1.ContainerServiceStatus.State
-	352, // 66: innkeeper.agent.v1.ContainerServiceStatus.image_created_at:type_name -> google.protobuf.Timestamp
-	210, // 67: innkeeper.agent.v1.ConnectResponse.welcome:type_name -> innkeeper.agent.v1.Welcome
-	131, // 68: innkeeper.agent.v1.ConnectResponse.desired_state:type_name -> innkeeper.agent.v1.DesiredState
+	357, // 66: innkeeper.agent.v1.ContainerServiceStatus.image_created_at:type_name -> google.protobuf.Timestamp
+	215, // 67: innkeeper.agent.v1.ConnectResponse.welcome:type_name -> innkeeper.agent.v1.Welcome
+	136, // 68: innkeeper.agent.v1.ConnectResponse.desired_state:type_name -> innkeeper.agent.v1.DesiredState
 	58,  // 69: innkeeper.agent.v1.ConnectResponse.request:type_name -> innkeeper.agent.v1.AgentRequest
-	353, // 70: innkeeper.agent.v1.AgentRequest.timeout:type_name -> google.protobuf.Duration
+	358, // 70: innkeeper.agent.v1.AgentRequest.timeout:type_name -> google.protobuf.Duration
 	61,  // 71: innkeeper.agent.v1.AgentRequest.read_site_log:type_name -> innkeeper.agent.v1.ReadSiteLogRequest
 	89,  // 72: innkeeper.agent.v1.AgentRequest.read_database_sizes:type_name -> innkeeper.agent.v1.ReadDatabaseSizesRequest
 	91,  // 73: innkeeper.agent.v1.AgentRequest.open_database_tool:type_name -> innkeeper.agent.v1.OpenDatabaseToolRequest
-	113, // 74: innkeeper.agent.v1.AgentRequest.open_terminal:type_name -> innkeeper.agent.v1.OpenTerminalRequest
-	115, // 75: innkeeper.agent.v1.AgentRequest.file:type_name -> innkeeper.agent.v1.FileRequest
+	118, // 74: innkeeper.agent.v1.AgentRequest.open_terminal:type_name -> innkeeper.agent.v1.OpenTerminalRequest
+	120, // 75: innkeeper.agent.v1.AgentRequest.file:type_name -> innkeeper.agent.v1.FileRequest
 	62,  // 76: innkeeper.agent.v1.AgentRequest.read_process_log:type_name -> innkeeper.agent.v1.ReadProcessLogRequest
 	65,  // 77: innkeeper.agent.v1.AgentRequest.restart_process:type_name -> innkeeper.agent.v1.RestartProcessRequest
 	67,  // 78: innkeeper.agent.v1.AgentRequest.run_process:type_name -> innkeeper.agent.v1.RunProcessRequest
@@ -29016,373 +29511,378 @@ var file_innkeeper_agent_v1_agent_proto_depIdxs = []int32{
 	95,  // 88: innkeeper.agent.v1.AgentRequest.read_wordpress:type_name -> innkeeper.agent.v1.ReadWordPressRequest
 	103, // 89: innkeeper.agent.v1.AgentRequest.sign_in_wordpress:type_name -> innkeeper.agent.v1.SignInWordPressRequest
 	105, // 90: innkeeper.agent.v1.AgentRequest.start_wordpress_job:type_name -> innkeeper.agent.v1.StartWordPressJobRequest
-	110, // 91: innkeeper.agent.v1.AgentRequest.read_wordpress_job:type_name -> innkeeper.agent.v1.ReadWordPressJobRequest
-	215, // 92: innkeeper.agent.v1.AgentRequest.try_backup_place:type_name -> innkeeper.agent.v1.TryBackupPlaceRequest
-	217, // 93: innkeeper.agent.v1.AgentRequest.start_backup:type_name -> innkeeper.agent.v1.StartBackupRequest
-	221, // 94: innkeeper.agent.v1.AgentRequest.read_backup:type_name -> innkeeper.agent.v1.ReadBackupRequest
-	226, // 95: innkeeper.agent.v1.AgentRequest.list_backup_files:type_name -> innkeeper.agent.v1.ListBackupFilesRequest
-	233, // 96: innkeeper.agent.v1.AgentRequest.start_restore:type_name -> innkeeper.agent.v1.StartRestoreRequest
-	238, // 97: innkeeper.agent.v1.AgentRequest.read_restore:type_name -> innkeeper.agent.v1.ReadRestoreRequest
-	243, // 98: innkeeper.agent.v1.AgentRequest.download_backup:type_name -> innkeeper.agent.v1.DownloadBackupRequest
-	220, // 99: innkeeper.agent.v1.AgentRequest.start_own_backup:type_name -> innkeeper.agent.v1.StartOwnBackupRequest
-	241, // 100: innkeeper.agent.v1.AgentRequest.delete_repository:type_name -> innkeeper.agent.v1.DeleteRepositoryRequest
-	170, // 101: innkeeper.agent.v1.AgentRequest.try_firewall:type_name -> innkeeper.agent.v1.TryFirewallRequest
-	172, // 102: innkeeper.agent.v1.AgentRequest.end_firewall_trial:type_name -> innkeeper.agent.v1.EndFirewallTrialRequest
-	174, // 103: innkeeper.agent.v1.AgentRequest.read_listeners:type_name -> innkeeper.agent.v1.ReadListenersRequest
-	150, // 104: innkeeper.agent.v1.AgentRequest.restart_node:type_name -> innkeeper.agent.v1.RestartNodeRequest
-	164, // 105: innkeeper.agent.v1.AgentRequest.empty_page_cache:type_name -> innkeeper.agent.v1.EmptyPageCacheRequest
-	248, // 106: innkeeper.agent.v1.AgentRequest.start_update:type_name -> innkeeper.agent.v1.StartUpdateRequest
-	250, // 107: innkeeper.agent.v1.AgentRequest.read_update:type_name -> innkeeper.agent.v1.ReadUpdateRequest
+	115, // 91: innkeeper.agent.v1.AgentRequest.read_wordpress_job:type_name -> innkeeper.agent.v1.ReadWordPressJobRequest
+	220, // 92: innkeeper.agent.v1.AgentRequest.try_backup_place:type_name -> innkeeper.agent.v1.TryBackupPlaceRequest
+	222, // 93: innkeeper.agent.v1.AgentRequest.start_backup:type_name -> innkeeper.agent.v1.StartBackupRequest
+	226, // 94: innkeeper.agent.v1.AgentRequest.read_backup:type_name -> innkeeper.agent.v1.ReadBackupRequest
+	231, // 95: innkeeper.agent.v1.AgentRequest.list_backup_files:type_name -> innkeeper.agent.v1.ListBackupFilesRequest
+	238, // 96: innkeeper.agent.v1.AgentRequest.start_restore:type_name -> innkeeper.agent.v1.StartRestoreRequest
+	243, // 97: innkeeper.agent.v1.AgentRequest.read_restore:type_name -> innkeeper.agent.v1.ReadRestoreRequest
+	248, // 98: innkeeper.agent.v1.AgentRequest.download_backup:type_name -> innkeeper.agent.v1.DownloadBackupRequest
+	225, // 99: innkeeper.agent.v1.AgentRequest.start_own_backup:type_name -> innkeeper.agent.v1.StartOwnBackupRequest
+	246, // 100: innkeeper.agent.v1.AgentRequest.delete_repository:type_name -> innkeeper.agent.v1.DeleteRepositoryRequest
+	175, // 101: innkeeper.agent.v1.AgentRequest.try_firewall:type_name -> innkeeper.agent.v1.TryFirewallRequest
+	177, // 102: innkeeper.agent.v1.AgentRequest.end_firewall_trial:type_name -> innkeeper.agent.v1.EndFirewallTrialRequest
+	179, // 103: innkeeper.agent.v1.AgentRequest.read_listeners:type_name -> innkeeper.agent.v1.ReadListenersRequest
+	155, // 104: innkeeper.agent.v1.AgentRequest.restart_node:type_name -> innkeeper.agent.v1.RestartNodeRequest
+	169, // 105: innkeeper.agent.v1.AgentRequest.empty_page_cache:type_name -> innkeeper.agent.v1.EmptyPageCacheRequest
+	253, // 106: innkeeper.agent.v1.AgentRequest.start_update:type_name -> innkeeper.agent.v1.StartUpdateRequest
+	255, // 107: innkeeper.agent.v1.AgentRequest.read_update:type_name -> innkeeper.agent.v1.ReadUpdateRequest
 	93,  // 108: innkeeper.agent.v1.AgentRequest.close_database_tool:type_name -> innkeeper.agent.v1.CloseDatabaseToolRequest
-	229, // 109: innkeeper.agent.v1.AgentRequest.list_backup_mailboxes:type_name -> innkeeper.agent.v1.ListBackupMailboxesRequest
-	253, // 110: innkeeper.agent.v1.AgentRequest.list_messages:type_name -> innkeeper.agent.v1.ListMessagesRequest
-	256, // 111: innkeeper.agent.v1.AgentRequest.list_mail_queue:type_name -> innkeeper.agent.v1.ListMailQueueRequest
-	259, // 112: innkeeper.agent.v1.AgentRequest.change_mail_queue:type_name -> innkeeper.agent.v1.ChangeMailQueueRequest
-	261, // 113: innkeeper.agent.v1.AgentRequest.read_mail_reports:type_name -> innkeeper.agent.v1.ReadMailReportsRequest
-	264, // 114: innkeeper.agent.v1.AgentRequest.open_mailbox:type_name -> innkeeper.agent.v1.OpenMailboxRequest
-	266, // 115: innkeeper.agent.v1.AgentRequest.close_mailbox:type_name -> innkeeper.agent.v1.CloseMailboxRequest
-	160, // 116: innkeeper.agent.v1.AgentRequest.read_site_attacks:type_name -> innkeeper.agent.v1.ReadSiteAttacksRequest
-	268, // 117: innkeeper.agent.v1.AgentRequest.start_file_check:type_name -> innkeeper.agent.v1.StartFileCheckRequest
-	270, // 118: innkeeper.agent.v1.AgentRequest.set_file_aside:type_name -> innkeeper.agent.v1.SetFileAsideRequest
-	272, // 119: innkeeper.agent.v1.AgentRequest.put_original_back:type_name -> innkeeper.agent.v1.PutOriginalBackRequest
-	274, // 120: innkeeper.agent.v1.AgentRequest.list_files_aside:type_name -> innkeeper.agent.v1.ListFilesAsideRequest
-	276, // 121: innkeeper.agent.v1.AgentRequest.put_file_back:type_name -> innkeeper.agent.v1.PutFileBackRequest
-	152, // 122: innkeeper.agent.v1.AgentRequest.visit_site:type_name -> innkeeper.agent.v1.VisitSiteRequest
-	158, // 123: innkeeper.agent.v1.AgentRequest.prepare_for_sites:type_name -> innkeeper.agent.v1.PrepareForSitesRequest
-	154, // 124: innkeeper.agent.v1.AgentRequest.check_files:type_name -> innkeeper.agent.v1.CheckFilesRequest
-	279, // 125: innkeeper.agent.v1.AgentRequest.list_arrivals:type_name -> innkeeper.agent.v1.ListArrivalsRequest
-	282, // 126: innkeeper.agent.v1.AgentRequest.start_look:type_name -> innkeeper.agent.v1.StartLookRequest
-	287, // 127: innkeeper.agent.v1.AgentRequest.read_look:type_name -> innkeeper.agent.v1.ReadLookRequest
-	289, // 128: innkeeper.agent.v1.AgentRequest.start_move:type_name -> innkeeper.agent.v1.StartMoveRequest
-	295, // 129: innkeeper.agent.v1.AgentRequest.read_move:type_name -> innkeeper.agent.v1.ReadMoveRequest
-	311, // 130: innkeeper.agent.v1.AgentRequest.delete_arrival:type_name -> innkeeper.agent.v1.DeleteArrivalRequest
-	299, // 131: innkeeper.agent.v1.AgentRequest.start_fetch:type_name -> innkeeper.agent.v1.StartFetchRequest
-	301, // 132: innkeeper.agent.v1.AgentRequest.read_fetch:type_name -> innkeeper.agent.v1.ReadFetchRequest
-	304, // 133: innkeeper.agent.v1.AgentRequest.end_fetch:type_name -> innkeeper.agent.v1.EndFetchRequest
-	313, // 134: innkeeper.agent.v1.AgentRequest.list_ftp_sessions:type_name -> innkeeper.agent.v1.ListFtpSessionsRequest
-	316, // 135: innkeeper.agent.v1.AgentRequest.end_ftp_session:type_name -> innkeeper.agent.v1.EndFtpSessionRequest
-	319, // 136: innkeeper.agent.v1.AgentRequest.meet_old_server:type_name -> innkeeper.agent.v1.MeetOldServerRequest
-	321, // 137: innkeeper.agent.v1.AgentRequest.start_old_server_list:type_name -> innkeeper.agent.v1.StartOldServerListRequest
-	323, // 138: innkeeper.agent.v1.AgentRequest.read_old_server_list:type_name -> innkeeper.agent.v1.ReadOldServerListRequest
-	325, // 139: innkeeper.agent.v1.AgentRequest.forget_old_server:type_name -> innkeeper.agent.v1.ForgetOldServerRequest
-	327, // 140: innkeeper.agent.v1.AgentRequest.start_comparison:type_name -> innkeeper.agent.v1.StartComparisonRequest
-	330, // 141: innkeeper.agent.v1.AgentRequest.read_comparison:type_name -> innkeeper.agent.v1.ReadComparisonRequest
-	332, // 142: innkeeper.agent.v1.AgentRequest.start_old_task:type_name -> innkeeper.agent.v1.StartOldTaskRequest
-	341, // 143: innkeeper.agent.v1.AgentRequest.read_old_task:type_name -> innkeeper.agent.v1.ReadOldTaskRequest
-	339, // 144: innkeeper.agent.v1.AgentRequest.count_written:type_name -> innkeeper.agent.v1.CountWrittenRequest
-	283, // 145: innkeeper.agent.v1.AgentRequest.upload_archive:type_name -> innkeeper.agent.v1.UploadArchiveRequest
-	343, // 146: innkeeper.agent.v1.AgentRequest.start_unpack:type_name -> innkeeper.agent.v1.StartUnpackRequest
-	345, // 147: innkeeper.agent.v1.AgentRequest.read_unpack:type_name -> innkeeper.agent.v1.ReadUnpackRequest
-	348, // 148: innkeeper.agent.v1.AgentRequest.find_database_uses:type_name -> innkeeper.agent.v1.FindDatabaseUsesRequest
+	234, // 109: innkeeper.agent.v1.AgentRequest.list_backup_mailboxes:type_name -> innkeeper.agent.v1.ListBackupMailboxesRequest
+	258, // 110: innkeeper.agent.v1.AgentRequest.list_messages:type_name -> innkeeper.agent.v1.ListMessagesRequest
+	261, // 111: innkeeper.agent.v1.AgentRequest.list_mail_queue:type_name -> innkeeper.agent.v1.ListMailQueueRequest
+	264, // 112: innkeeper.agent.v1.AgentRequest.change_mail_queue:type_name -> innkeeper.agent.v1.ChangeMailQueueRequest
+	266, // 113: innkeeper.agent.v1.AgentRequest.read_mail_reports:type_name -> innkeeper.agent.v1.ReadMailReportsRequest
+	269, // 114: innkeeper.agent.v1.AgentRequest.open_mailbox:type_name -> innkeeper.agent.v1.OpenMailboxRequest
+	271, // 115: innkeeper.agent.v1.AgentRequest.close_mailbox:type_name -> innkeeper.agent.v1.CloseMailboxRequest
+	165, // 116: innkeeper.agent.v1.AgentRequest.read_site_attacks:type_name -> innkeeper.agent.v1.ReadSiteAttacksRequest
+	273, // 117: innkeeper.agent.v1.AgentRequest.start_file_check:type_name -> innkeeper.agent.v1.StartFileCheckRequest
+	275, // 118: innkeeper.agent.v1.AgentRequest.set_file_aside:type_name -> innkeeper.agent.v1.SetFileAsideRequest
+	277, // 119: innkeeper.agent.v1.AgentRequest.put_original_back:type_name -> innkeeper.agent.v1.PutOriginalBackRequest
+	279, // 120: innkeeper.agent.v1.AgentRequest.list_files_aside:type_name -> innkeeper.agent.v1.ListFilesAsideRequest
+	281, // 121: innkeeper.agent.v1.AgentRequest.put_file_back:type_name -> innkeeper.agent.v1.PutFileBackRequest
+	157, // 122: innkeeper.agent.v1.AgentRequest.visit_site:type_name -> innkeeper.agent.v1.VisitSiteRequest
+	163, // 123: innkeeper.agent.v1.AgentRequest.prepare_for_sites:type_name -> innkeeper.agent.v1.PrepareForSitesRequest
+	159, // 124: innkeeper.agent.v1.AgentRequest.check_files:type_name -> innkeeper.agent.v1.CheckFilesRequest
+	284, // 125: innkeeper.agent.v1.AgentRequest.list_arrivals:type_name -> innkeeper.agent.v1.ListArrivalsRequest
+	287, // 126: innkeeper.agent.v1.AgentRequest.start_look:type_name -> innkeeper.agent.v1.StartLookRequest
+	292, // 127: innkeeper.agent.v1.AgentRequest.read_look:type_name -> innkeeper.agent.v1.ReadLookRequest
+	294, // 128: innkeeper.agent.v1.AgentRequest.start_move:type_name -> innkeeper.agent.v1.StartMoveRequest
+	300, // 129: innkeeper.agent.v1.AgentRequest.read_move:type_name -> innkeeper.agent.v1.ReadMoveRequest
+	316, // 130: innkeeper.agent.v1.AgentRequest.delete_arrival:type_name -> innkeeper.agent.v1.DeleteArrivalRequest
+	304, // 131: innkeeper.agent.v1.AgentRequest.start_fetch:type_name -> innkeeper.agent.v1.StartFetchRequest
+	306, // 132: innkeeper.agent.v1.AgentRequest.read_fetch:type_name -> innkeeper.agent.v1.ReadFetchRequest
+	309, // 133: innkeeper.agent.v1.AgentRequest.end_fetch:type_name -> innkeeper.agent.v1.EndFetchRequest
+	318, // 134: innkeeper.agent.v1.AgentRequest.list_ftp_sessions:type_name -> innkeeper.agent.v1.ListFtpSessionsRequest
+	321, // 135: innkeeper.agent.v1.AgentRequest.end_ftp_session:type_name -> innkeeper.agent.v1.EndFtpSessionRequest
+	324, // 136: innkeeper.agent.v1.AgentRequest.meet_old_server:type_name -> innkeeper.agent.v1.MeetOldServerRequest
+	326, // 137: innkeeper.agent.v1.AgentRequest.start_old_server_list:type_name -> innkeeper.agent.v1.StartOldServerListRequest
+	328, // 138: innkeeper.agent.v1.AgentRequest.read_old_server_list:type_name -> innkeeper.agent.v1.ReadOldServerListRequest
+	330, // 139: innkeeper.agent.v1.AgentRequest.forget_old_server:type_name -> innkeeper.agent.v1.ForgetOldServerRequest
+	332, // 140: innkeeper.agent.v1.AgentRequest.start_comparison:type_name -> innkeeper.agent.v1.StartComparisonRequest
+	335, // 141: innkeeper.agent.v1.AgentRequest.read_comparison:type_name -> innkeeper.agent.v1.ReadComparisonRequest
+	337, // 142: innkeeper.agent.v1.AgentRequest.start_old_task:type_name -> innkeeper.agent.v1.StartOldTaskRequest
+	346, // 143: innkeeper.agent.v1.AgentRequest.read_old_task:type_name -> innkeeper.agent.v1.ReadOldTaskRequest
+	344, // 144: innkeeper.agent.v1.AgentRequest.count_written:type_name -> innkeeper.agent.v1.CountWrittenRequest
+	288, // 145: innkeeper.agent.v1.AgentRequest.upload_archive:type_name -> innkeeper.agent.v1.UploadArchiveRequest
+	348, // 146: innkeeper.agent.v1.AgentRequest.start_unpack:type_name -> innkeeper.agent.v1.StartUnpackRequest
+	350, // 147: innkeeper.agent.v1.AgentRequest.read_unpack:type_name -> innkeeper.agent.v1.ReadUnpackRequest
+	353, // 148: innkeeper.agent.v1.AgentRequest.find_database_uses:type_name -> innkeeper.agent.v1.FindDatabaseUsesRequest
 	98,  // 149: innkeeper.agent.v1.AgentRequest.read_held_mail:type_name -> innkeeper.agent.v1.ReadHeldMailRequest
-	60,  // 150: innkeeper.agent.v1.AgentResponse.error:type_name -> innkeeper.agent.v1.AgentError
-	130, // 151: innkeeper.agent.v1.AgentResponse.read_site_log:type_name -> innkeeper.agent.v1.ReadSiteLogResponse
-	90,  // 152: innkeeper.agent.v1.AgentResponse.read_database_sizes:type_name -> innkeeper.agent.v1.ReadDatabaseSizesResponse
-	92,  // 153: innkeeper.agent.v1.AgentResponse.open_database_tool:type_name -> innkeeper.agent.v1.OpenDatabaseToolResponse
-	114, // 154: innkeeper.agent.v1.AgentResponse.open_terminal:type_name -> innkeeper.agent.v1.OpenTerminalResponse
-	123, // 155: innkeeper.agent.v1.AgentResponse.file:type_name -> innkeeper.agent.v1.FileResponse
-	63,  // 156: innkeeper.agent.v1.AgentResponse.read_process_log:type_name -> innkeeper.agent.v1.ReadProcessLogResponse
-	66,  // 157: innkeeper.agent.v1.AgentResponse.restart_process:type_name -> innkeeper.agent.v1.RestartProcessResponse
-	68,  // 158: innkeeper.agent.v1.AgentResponse.run_process:type_name -> innkeeper.agent.v1.RunProcessResponse
-	70,  // 159: innkeeper.agent.v1.AgentResponse.list_process_runs:type_name -> innkeeper.agent.v1.ListProcessRunsResponse
-	72,  // 160: innkeeper.agent.v1.AgentResponse.build_process:type_name -> innkeeper.agent.v1.BuildProcessResponse
-	74,  // 161: innkeeper.agent.v1.AgentResponse.read_process_build:type_name -> innkeeper.agent.v1.ReadProcessBuildResponse
-	76,  // 162: innkeeper.agent.v1.AgentResponse.stop_process_build:type_name -> innkeeper.agent.v1.StopProcessBuildResponse
-	78,  // 163: innkeeper.agent.v1.AgentResponse.read_container_log:type_name -> innkeeper.agent.v1.ReadContainerLogResponse
-	80,  // 164: innkeeper.agent.v1.AgentResponse.restart_container_app:type_name -> innkeeper.agent.v1.RestartContainerAppResponse
-	86,  // 165: innkeeper.agent.v1.AgentResponse.read_volume_sizes:type_name -> innkeeper.agent.v1.ReadVolumeSizesResponse
-	82,  // 166: innkeeper.agent.v1.AgentResponse.update_container_images:type_name -> innkeeper.agent.v1.UpdateContainerImagesResponse
-	84,  // 167: innkeeper.agent.v1.AgentResponse.read_disk_space:type_name -> innkeeper.agent.v1.ReadDiskSpaceResponse
-	96,  // 168: innkeeper.agent.v1.AgentResponse.read_wordpress:type_name -> innkeeper.agent.v1.ReadWordPressResponse
-	104, // 169: innkeeper.agent.v1.AgentResponse.sign_in_wordpress:type_name -> innkeeper.agent.v1.SignInWordPressResponse
-	109, // 170: innkeeper.agent.v1.AgentResponse.start_wordpress_job:type_name -> innkeeper.agent.v1.StartWordPressJobResponse
-	111, // 171: innkeeper.agent.v1.AgentResponse.read_wordpress_job:type_name -> innkeeper.agent.v1.ReadWordPressJobResponse
-	216, // 172: innkeeper.agent.v1.AgentResponse.try_backup_place:type_name -> innkeeper.agent.v1.TryBackupPlaceResponse
-	219, // 173: innkeeper.agent.v1.AgentResponse.start_backup:type_name -> innkeeper.agent.v1.StartBackupResponse
-	222, // 174: innkeeper.agent.v1.AgentResponse.read_backup:type_name -> innkeeper.agent.v1.ReadBackupResponse
-	227, // 175: innkeeper.agent.v1.AgentResponse.list_backup_files:type_name -> innkeeper.agent.v1.ListBackupFilesResponse
-	237, // 176: innkeeper.agent.v1.AgentResponse.start_restore:type_name -> innkeeper.agent.v1.StartRestoreResponse
-	239, // 177: innkeeper.agent.v1.AgentResponse.read_restore:type_name -> innkeeper.agent.v1.ReadRestoreResponse
-	247, // 178: innkeeper.agent.v1.AgentResponse.download_backup:type_name -> innkeeper.agent.v1.DownloadBackupResponse
-	242, // 179: innkeeper.agent.v1.AgentResponse.delete_repository:type_name -> innkeeper.agent.v1.DeleteRepositoryResponse
-	171, // 180: innkeeper.agent.v1.AgentResponse.try_firewall:type_name -> innkeeper.agent.v1.TryFirewallResponse
-	173, // 181: innkeeper.agent.v1.AgentResponse.end_firewall_trial:type_name -> innkeeper.agent.v1.EndFirewallTrialResponse
-	175, // 182: innkeeper.agent.v1.AgentResponse.read_listeners:type_name -> innkeeper.agent.v1.ReadListenersResponse
-	151, // 183: innkeeper.agent.v1.AgentResponse.restart_node:type_name -> innkeeper.agent.v1.RestartNodeResponse
-	165, // 184: innkeeper.agent.v1.AgentResponse.empty_page_cache:type_name -> innkeeper.agent.v1.EmptyPageCacheResponse
-	249, // 185: innkeeper.agent.v1.AgentResponse.start_update:type_name -> innkeeper.agent.v1.StartUpdateResponse
-	251, // 186: innkeeper.agent.v1.AgentResponse.read_update:type_name -> innkeeper.agent.v1.ReadUpdateResponse
-	94,  // 187: innkeeper.agent.v1.AgentResponse.close_database_tool:type_name -> innkeeper.agent.v1.CloseDatabaseToolResponse
-	230, // 188: innkeeper.agent.v1.AgentResponse.list_backup_mailboxes:type_name -> innkeeper.agent.v1.ListBackupMailboxesResponse
-	254, // 189: innkeeper.agent.v1.AgentResponse.list_messages:type_name -> innkeeper.agent.v1.ListMessagesResponse
-	257, // 190: innkeeper.agent.v1.AgentResponse.list_mail_queue:type_name -> innkeeper.agent.v1.ListMailQueueResponse
-	260, // 191: innkeeper.agent.v1.AgentResponse.change_mail_queue:type_name -> innkeeper.agent.v1.ChangeMailQueueResponse
-	262, // 192: innkeeper.agent.v1.AgentResponse.read_mail_reports:type_name -> innkeeper.agent.v1.ReadMailReportsResponse
-	265, // 193: innkeeper.agent.v1.AgentResponse.open_mailbox:type_name -> innkeeper.agent.v1.OpenMailboxResponse
-	267, // 194: innkeeper.agent.v1.AgentResponse.close_mailbox:type_name -> innkeeper.agent.v1.CloseMailboxResponse
-	161, // 195: innkeeper.agent.v1.AgentResponse.read_site_attacks:type_name -> innkeeper.agent.v1.ReadSiteAttacksResponse
-	269, // 196: innkeeper.agent.v1.AgentResponse.start_file_check:type_name -> innkeeper.agent.v1.StartFileCheckResponse
-	271, // 197: innkeeper.agent.v1.AgentResponse.set_file_aside:type_name -> innkeeper.agent.v1.SetFileAsideResponse
-	273, // 198: innkeeper.agent.v1.AgentResponse.put_original_back:type_name -> innkeeper.agent.v1.PutOriginalBackResponse
-	275, // 199: innkeeper.agent.v1.AgentResponse.list_files_aside:type_name -> innkeeper.agent.v1.ListFilesAsideResponse
-	277, // 200: innkeeper.agent.v1.AgentResponse.put_file_back:type_name -> innkeeper.agent.v1.PutFileBackResponse
-	153, // 201: innkeeper.agent.v1.AgentResponse.visit_site:type_name -> innkeeper.agent.v1.VisitSiteResponse
-	159, // 202: innkeeper.agent.v1.AgentResponse.prepare_for_sites:type_name -> innkeeper.agent.v1.PrepareForSitesResponse
-	156, // 203: innkeeper.agent.v1.AgentResponse.check_files:type_name -> innkeeper.agent.v1.CheckFilesResponse
-	280, // 204: innkeeper.agent.v1.AgentResponse.list_arrivals:type_name -> innkeeper.agent.v1.ListArrivalsResponse
-	286, // 205: innkeeper.agent.v1.AgentResponse.start_look:type_name -> innkeeper.agent.v1.StartLookResponse
-	288, // 206: innkeeper.agent.v1.AgentResponse.read_look:type_name -> innkeeper.agent.v1.ReadLookResponse
-	294, // 207: innkeeper.agent.v1.AgentResponse.start_move:type_name -> innkeeper.agent.v1.StartMoveResponse
-	296, // 208: innkeeper.agent.v1.AgentResponse.read_move:type_name -> innkeeper.agent.v1.ReadMoveResponse
-	312, // 209: innkeeper.agent.v1.AgentResponse.delete_arrival:type_name -> innkeeper.agent.v1.DeleteArrivalResponse
-	300, // 210: innkeeper.agent.v1.AgentResponse.start_fetch:type_name -> innkeeper.agent.v1.StartFetchResponse
-	302, // 211: innkeeper.agent.v1.AgentResponse.read_fetch:type_name -> innkeeper.agent.v1.ReadFetchResponse
-	305, // 212: innkeeper.agent.v1.AgentResponse.end_fetch:type_name -> innkeeper.agent.v1.EndFetchResponse
-	314, // 213: innkeeper.agent.v1.AgentResponse.list_ftp_sessions:type_name -> innkeeper.agent.v1.ListFtpSessionsResponse
-	317, // 214: innkeeper.agent.v1.AgentResponse.end_ftp_session:type_name -> innkeeper.agent.v1.EndFtpSessionResponse
-	320, // 215: innkeeper.agent.v1.AgentResponse.meet_old_server:type_name -> innkeeper.agent.v1.MeetOldServerResponse
-	322, // 216: innkeeper.agent.v1.AgentResponse.start_old_server_list:type_name -> innkeeper.agent.v1.StartOldServerListResponse
-	324, // 217: innkeeper.agent.v1.AgentResponse.read_old_server_list:type_name -> innkeeper.agent.v1.ReadOldServerListResponse
-	326, // 218: innkeeper.agent.v1.AgentResponse.forget_old_server:type_name -> innkeeper.agent.v1.ForgetOldServerResponse
-	329, // 219: innkeeper.agent.v1.AgentResponse.start_comparison:type_name -> innkeeper.agent.v1.StartComparisonResponse
-	331, // 220: innkeeper.agent.v1.AgentResponse.read_comparison:type_name -> innkeeper.agent.v1.ReadComparisonResponse
-	338, // 221: innkeeper.agent.v1.AgentResponse.start_old_task:type_name -> innkeeper.agent.v1.StartOldTaskResponse
-	342, // 222: innkeeper.agent.v1.AgentResponse.read_old_task:type_name -> innkeeper.agent.v1.ReadOldTaskResponse
-	340, // 223: innkeeper.agent.v1.AgentResponse.count_written:type_name -> innkeeper.agent.v1.CountWrittenResponse
-	284, // 224: innkeeper.agent.v1.AgentResponse.upload_archive:type_name -> innkeeper.agent.v1.UploadArchiveResponse
-	344, // 225: innkeeper.agent.v1.AgentResponse.start_unpack:type_name -> innkeeper.agent.v1.StartUnpackResponse
-	346, // 226: innkeeper.agent.v1.AgentResponse.read_unpack:type_name -> innkeeper.agent.v1.ReadUnpackResponse
-	349, // 227: innkeeper.agent.v1.AgentResponse.find_database_uses:type_name -> innkeeper.agent.v1.FindDatabaseUsesResponse
-	99,  // 228: innkeeper.agent.v1.AgentResponse.read_held_mail:type_name -> innkeeper.agent.v1.ReadHeldMailResponse
-	14,  // 229: innkeeper.agent.v1.AgentError.code:type_name -> innkeeper.agent.v1.AgentError.Code
-	6,   // 230: innkeeper.agent.v1.ReadSiteLogRequest.log:type_name -> innkeeper.agent.v1.SiteLog
-	352, // 231: innkeeper.agent.v1.ReadProcessLogRequest.since:type_name -> google.protobuf.Timestamp
-	64,  // 232: innkeeper.agent.v1.ReadProcessLogResponse.lines:type_name -> innkeeper.agent.v1.ProcessLogLine
-	352, // 233: innkeeper.agent.v1.ProcessLogLine.time:type_name -> google.protobuf.Timestamp
-	352, // 234: innkeeper.agent.v1.ListProcessRunsRequest.since:type_name -> google.protobuf.Timestamp
-	88,  // 235: innkeeper.agent.v1.ListProcessRunsResponse.runs:type_name -> innkeeper.agent.v1.ProcessRun
-	352, // 236: innkeeper.agent.v1.ReadProcessBuildRequest.since:type_name -> google.protobuf.Timestamp
-	88,  // 237: innkeeper.agent.v1.ReadProcessBuildResponse.build:type_name -> innkeeper.agent.v1.ProcessRun
-	64,  // 238: innkeeper.agent.v1.ReadProcessBuildResponse.lines:type_name -> innkeeper.agent.v1.ProcessLogLine
-	352, // 239: innkeeper.agent.v1.ReadContainerLogRequest.since:type_name -> google.protobuf.Timestamp
-	64,  // 240: innkeeper.agent.v1.ReadContainerLogResponse.lines:type_name -> innkeeper.agent.v1.ProcessLogLine
-	87,  // 241: innkeeper.agent.v1.ReadVolumeSizesResponse.volumes:type_name -> innkeeper.agent.v1.VolumeSize
-	15,  // 242: innkeeper.agent.v1.ProcessRun.state:type_name -> innkeeper.agent.v1.ProcessRun.State
-	352, // 243: innkeeper.agent.v1.ProcessRun.started_at:type_name -> google.protobuf.Timestamp
-	352, // 244: innkeeper.agent.v1.ProcessRun.ended_at:type_name -> google.protobuf.Timestamp
-	129, // 245: innkeeper.agent.v1.ReadDatabaseSizesResponse.sizes:type_name -> innkeeper.agent.v1.DatabaseSize
-	352, // 246: innkeeper.agent.v1.OpenDatabaseToolResponse.ticket_expires_at:type_name -> google.protobuf.Timestamp
-	352, // 247: innkeeper.agent.v1.OpenDatabaseToolResponse.session_expires_at:type_name -> google.protobuf.Timestamp
-	101, // 248: innkeeper.agent.v1.ReadWordPressResponse.plugins:type_name -> innkeeper.agent.v1.WordPressExtension
-	101, // 249: innkeeper.agent.v1.ReadWordPressResponse.themes:type_name -> innkeeper.agent.v1.WordPressExtension
-	102, // 250: innkeeper.agent.v1.ReadWordPressResponse.administrators:type_name -> innkeeper.agent.v1.WordPressAdministrator
-	97,  // 251: innkeeper.agent.v1.ReadWordPressResponse.held:type_name -> innkeeper.agent.v1.WordPressHeld
-	100, // 252: innkeeper.agent.v1.ReadHeldMailResponse.mails:type_name -> innkeeper.agent.v1.HeldMail
-	352, // 253: innkeeper.agent.v1.HeldMail.held_at:type_name -> google.protobuf.Timestamp
-	352, // 254: innkeeper.agent.v1.SignInWordPressResponse.expires_at:type_name -> google.protobuf.Timestamp
-	106, // 255: innkeeper.agent.v1.StartWordPressJobRequest.update:type_name -> innkeeper.agent.v1.WordPressUpdate
-	107, // 256: innkeeper.agent.v1.StartWordPressJobRequest.undo:type_name -> innkeeper.agent.v1.WordPressUndo
-	108, // 257: innkeeper.agent.v1.StartWordPressJobRequest.move:type_name -> innkeeper.agent.v1.WordPressMove
-	112, // 258: innkeeper.agent.v1.ReadWordPressJobResponse.job:type_name -> innkeeper.agent.v1.WordPressJob
-	352, // 259: innkeeper.agent.v1.ReadWordPressJobResponse.copy_made_at:type_name -> google.protobuf.Timestamp
-	16,  // 260: innkeeper.agent.v1.WordPressJob.state:type_name -> innkeeper.agent.v1.WordPressJob.State
-	352, // 261: innkeeper.agent.v1.WordPressJob.started_at:type_name -> google.protobuf.Timestamp
-	352, // 262: innkeeper.agent.v1.WordPressJob.ended_at:type_name -> google.protobuf.Timestamp
-	125, // 263: innkeeper.agent.v1.OpenTerminalRequest.size:type_name -> innkeeper.agent.v1.TerminalSize
-	116, // 264: innkeeper.agent.v1.FileRequest.list:type_name -> innkeeper.agent.v1.FilePath
-	116, // 265: innkeeper.agent.v1.FileRequest.make_directory:type_name -> innkeeper.agent.v1.FilePath
-	118, // 266: innkeeper.agent.v1.FileRequest.rename:type_name -> innkeeper.agent.v1.RenameFile
-	119, // 267: innkeeper.agent.v1.FileRequest.remove:type_name -> innkeeper.agent.v1.RemoveFile
-	120, // 268: innkeeper.agent.v1.FileRequest.change_mode:type_name -> innkeeper.agent.v1.ChangeFileMode
-	121, // 269: innkeeper.agent.v1.FileRequest.read:type_name -> innkeeper.agent.v1.ReadFile
-	122, // 270: innkeeper.agent.v1.FileRequest.write:type_name -> innkeeper.agent.v1.WriteFile
-	117, // 271: innkeeper.agent.v1.FileRequest.find:type_name -> innkeeper.agent.v1.FindFiles
-	116, // 272: innkeeper.agent.v1.FileRequest.pack:type_name -> innkeeper.agent.v1.FilePath
-	124, // 273: innkeeper.agent.v1.FileResponse.entries:type_name -> innkeeper.agent.v1.FileEntry
-	124, // 274: innkeeper.agent.v1.FileResponse.entry:type_name -> innkeeper.agent.v1.FileEntry
-	124, // 275: innkeeper.agent.v1.FileResponse.found:type_name -> innkeeper.agent.v1.FileEntry
-	352, // 276: innkeeper.agent.v1.FileEntry.modified:type_name -> google.protobuf.Timestamp
-	128, // 277: innkeeper.agent.v1.TunnelRequest.end:type_name -> innkeeper.agent.v1.TunnelEnd
-	125, // 278: innkeeper.agent.v1.TunnelResponse.size:type_name -> innkeeper.agent.v1.TerminalSize
-	132, // 279: innkeeper.agent.v1.DesiredState.objects:type_name -> innkeeper.agent.v1.DesiredObject
-	146, // 280: innkeeper.agent.v1.DesiredObject.account:type_name -> innkeeper.agent.v1.AccountSpec
-	176, // 281: innkeeper.agent.v1.DesiredObject.edge:type_name -> innkeeper.agent.v1.EdgeSpec
-	177, // 282: innkeeper.agent.v1.DesiredObject.site:type_name -> innkeeper.agent.v1.SiteSpec
-	188, // 283: innkeeper.agent.v1.DesiredObject.database:type_name -> innkeeper.agent.v1.DatabaseSpec
-	189, // 284: innkeeper.agent.v1.DesiredObject.database_user:type_name -> innkeeper.agent.v1.DatabaseUserSpec
-	190, // 285: innkeeper.agent.v1.DesiredObject.database_tools:type_name -> innkeeper.agent.v1.DatabaseToolsSpec
-	191, // 286: innkeeper.agent.v1.DesiredObject.process:type_name -> innkeeper.agent.v1.ProcessSpec
-	198, // 287: innkeeper.agent.v1.DesiredObject.container_app:type_name -> innkeeper.agent.v1.ContainerAppSpec
-	194, // 288: innkeeper.agent.v1.DesiredObject.app_installation:type_name -> innkeeper.agent.v1.AppInstallationSpec
-	166, // 289: innkeeper.agent.v1.DesiredObject.firewall:type_name -> innkeeper.agent.v1.FirewallSpec
-	167, // 290: innkeeper.agent.v1.DesiredObject.guard:type_name -> innkeeper.agent.v1.GuardSpec
-	149, // 291: innkeeper.agent.v1.DesiredObject.quotas:type_name -> innkeeper.agent.v1.QuotasSpec
-	142, // 292: innkeeper.agent.v1.DesiredObject.zone:type_name -> innkeeper.agent.v1.ZoneSpec
-	135, // 293: innkeeper.agent.v1.DesiredObject.mail_server:type_name -> innkeeper.agent.v1.MailServerSpec
-	139, // 294: innkeeper.agent.v1.DesiredObject.mail_domain:type_name -> innkeeper.agent.v1.MailDomainSpec
-	134, // 295: innkeeper.agent.v1.DesiredObject.virus_scanner:type_name -> innkeeper.agent.v1.VirusScannerSpec
-	133, // 296: innkeeper.agent.v1.DesiredObject.ftp_server:type_name -> innkeeper.agent.v1.FtpServerSpec
-	193, // 297: innkeeper.agent.v1.MailServerSpec.seal:type_name -> innkeeper.agent.v1.SealedValue
-	137, // 298: innkeeper.agent.v1.MailServerSpec.relay:type_name -> innkeeper.agent.v1.MailRelay
-	138, // 299: innkeeper.agent.v1.MailServerSpec.projects:type_name -> innkeeper.agent.v1.MailProject
-	136, // 300: innkeeper.agent.v1.MailServerSpec.let_go:type_name -> innkeeper.agent.v1.MailLetGo
-	193, // 301: innkeeper.agent.v1.MailRelay.password:type_name -> innkeeper.agent.v1.SealedValue
-	140, // 302: innkeeper.agent.v1.MailDomainSpec.mailboxes:type_name -> innkeeper.agent.v1.MailboxSpec
-	141, // 303: innkeeper.agent.v1.MailDomainSpec.addresses:type_name -> innkeeper.agent.v1.MailAddressSpec
-	193, // 304: innkeeper.agent.v1.MailDomainSpec.key:type_name -> innkeeper.agent.v1.SealedValue
-	145, // 305: innkeeper.agent.v1.ZoneSpec.records:type_name -> innkeeper.agent.v1.ZoneRecords
-	143, // 306: innkeeper.agent.v1.ZoneSpec.key:type_name -> innkeeper.agent.v1.ZoneKey
-	144, // 307: innkeeper.agent.v1.ZoneSpec.copies:type_name -> innkeeper.agent.v1.ZoneCopy
-	193, // 308: innkeeper.agent.v1.ZoneKey.private:type_name -> innkeeper.agent.v1.SealedValue
-	193, // 309: innkeeper.agent.v1.ZoneCopy.secret:type_name -> innkeeper.agent.v1.SealedValue
-	209, // 310: innkeeper.agent.v1.AccountSpec.limits:type_name -> innkeeper.agent.v1.AccountLimits
-	148, // 311: innkeeper.agent.v1.AccountSpec.ssh_keys:type_name -> innkeeper.agent.v1.SshKey
-	147, // 312: innkeeper.agent.v1.AccountSpec.ftp_accounts:type_name -> innkeeper.agent.v1.FtpAccountSpec
-	155, // 313: innkeeper.agent.v1.CheckFilesRequest.add:type_name -> innkeeper.agent.v1.FilePart
-	157, // 314: innkeeper.agent.v1.CheckFilesResponse.found:type_name -> innkeeper.agent.v1.FoundVirus
-	162, // 315: innkeeper.agent.v1.ReadSiteAttacksResponse.attacks:type_name -> innkeeper.agent.v1.SiteAttack
-	352, // 316: innkeeper.agent.v1.SiteAttack.at:type_name -> google.protobuf.Timestamp
-	163, // 317: innkeeper.agent.v1.SiteAttack.signs:type_name -> innkeeper.agent.v1.SiteAttackSign
-	169, // 318: innkeeper.agent.v1.FirewallSpec.ports:type_name -> innkeeper.agent.v1.FirewallPort
-	352, // 319: innkeeper.agent.v1.FirewallSpec.chosen_at:type_name -> google.protobuf.Timestamp
-	168, // 320: innkeeper.agent.v1.GuardSpec.bans:type_name -> innkeeper.agent.v1.GuardBan
-	352, // 321: innkeeper.agent.v1.GuardBan.until:type_name -> google.protobuf.Timestamp
-	357, // 322: innkeeper.agent.v1.FirewallPort.protocol:type_name -> innkeeper.firewall.v1.Protocol
-	166, // 323: innkeeper.agent.v1.TryFirewallRequest.spec:type_name -> innkeeper.agent.v1.FirewallSpec
-	353, // 324: innkeeper.agent.v1.TryFirewallRequest.back_after:type_name -> google.protobuf.Duration
-	356, // 325: innkeeper.agent.v1.ReadListenersResponse.listeners:type_name -> innkeeper.firewall.v1.Listener
-	187, // 326: innkeeper.agent.v1.SiteSpec.domains:type_name -> innkeeper.agent.v1.SiteDomain
-	186, // 327: innkeeper.agent.v1.SiteSpec.php:type_name -> innkeeper.agent.v1.PhpSpec
-	185, // 328: innkeeper.agent.v1.SiteSpec.path_routes:type_name -> innkeeper.agent.v1.SitePathRoute
-	179, // 329: innkeeper.agent.v1.SiteSpec.rules:type_name -> innkeeper.agent.v1.SiteRulesSpec
-	178, // 330: innkeeper.agent.v1.SiteSpec.copy:type_name -> innkeeper.agent.v1.SiteCopySpec
-	352, // 331: innkeeper.agent.v1.SiteCopySpec.made_at:type_name -> google.protobuf.Timestamp
-	181, // 332: innkeeper.agent.v1.SiteRulesSpec.redirects:type_name -> innkeeper.agent.v1.SiteRedirectSpec
-	182, // 333: innkeeper.agent.v1.SiteRulesSpec.access:type_name -> innkeeper.agent.v1.SiteAccessSpec
-	184, // 334: innkeeper.agent.v1.SiteRulesSpec.headers:type_name -> innkeeper.agent.v1.SiteHeaderSpec
-	180, // 335: innkeeper.agent.v1.SiteRulesSpec.filter_exceptions:type_name -> innkeeper.agent.v1.SiteFilterExceptionSpec
-	183, // 336: innkeeper.agent.v1.SiteAccessSpec.users:type_name -> innkeeper.agent.v1.SiteAccessUserSpec
-	208, // 337: innkeeper.agent.v1.DatabaseUserSpec.grants:type_name -> innkeeper.agent.v1.DatabaseGrantSpec
-	192, // 338: innkeeper.agent.v1.ProcessSpec.environment:type_name -> innkeeper.agent.v1.EnvironmentEntry
-	193, // 339: innkeeper.agent.v1.EnvironmentEntry.value:type_name -> innkeeper.agent.v1.SealedValue
-	193, // 340: innkeeper.agent.v1.AppInstallationSpec.database_password:type_name -> innkeeper.agent.v1.SealedValue
-	195, // 341: innkeeper.agent.v1.AppInstallationSpec.wordpress:type_name -> innkeeper.agent.v1.WordPressInstallation
-	197, // 342: innkeeper.agent.v1.AppInstallationSpec.laravel:type_name -> innkeeper.agent.v1.LaravelInstallation
-	196, // 343: innkeeper.agent.v1.AppInstallationSpec.wordpress_copy:type_name -> innkeeper.agent.v1.WordPressCopy
-	199, // 344: innkeeper.agent.v1.ContainerAppSpec.services:type_name -> innkeeper.agent.v1.ContainerServiceSpec
-	207, // 345: innkeeper.agent.v1.ContainerAppSpec.registry_logins:type_name -> innkeeper.agent.v1.RegistryLoginSpec
-	200, // 346: innkeeper.agent.v1.ContainerServiceSpec.entrypoint:type_name -> innkeeper.agent.v1.StringList
-	200, // 347: innkeeper.agent.v1.ContainerServiceSpec.command:type_name -> innkeeper.agent.v1.StringList
-	201, // 348: innkeeper.agent.v1.ContainerServiceSpec.environment:type_name -> innkeeper.agent.v1.ContainerVariable
-	202, // 349: innkeeper.agent.v1.ContainerServiceSpec.ports:type_name -> innkeeper.agent.v1.ContainerPort
-	203, // 350: innkeeper.agent.v1.ContainerServiceSpec.mounts:type_name -> innkeeper.agent.v1.ContainerMount
-	204, // 351: innkeeper.agent.v1.ContainerServiceSpec.files:type_name -> innkeeper.agent.v1.ContainerFile
-	205, // 352: innkeeper.agent.v1.ContainerServiceSpec.depends_on:type_name -> innkeeper.agent.v1.ContainerDependency
-	206, // 353: innkeeper.agent.v1.ContainerServiceSpec.health_check:type_name -> innkeeper.agent.v1.ContainerHealthCheck
-	193, // 354: innkeeper.agent.v1.ContainerVariable.parts:type_name -> innkeeper.agent.v1.SealedValue
-	193, // 355: innkeeper.agent.v1.RegistryLoginSpec.password:type_name -> innkeeper.agent.v1.SealedValue
-	353, // 356: innkeeper.agent.v1.Welcome.heartbeat_interval:type_name -> google.protobuf.Duration
-	214, // 357: innkeeper.agent.v1.BackupPlace.s3:type_name -> innkeeper.agent.v1.S3BackupPlace
-	213, // 358: innkeeper.agent.v1.TryBackupPlaceRequest.place:type_name -> innkeeper.agent.v1.BackupPlace
-	213, // 359: innkeeper.agent.v1.StartBackupRequest.place:type_name -> innkeeper.agent.v1.BackupPlace
-	218, // 360: innkeeper.agent.v1.StartBackupRequest.keep:type_name -> innkeeper.agent.v1.BackupRetention
-	213, // 361: innkeeper.agent.v1.StartOwnBackupRequest.place:type_name -> innkeeper.agent.v1.BackupPlace
-	218, // 362: innkeeper.agent.v1.StartOwnBackupRequest.keep:type_name -> innkeeper.agent.v1.BackupRetention
-	223, // 363: innkeeper.agent.v1.ReadBackupResponse.result:type_name -> innkeeper.agent.v1.BackupResult
-	224, // 364: innkeeper.agent.v1.BackupResult.snapshots:type_name -> innkeeper.agent.v1.SnapshotList
-	224, // 365: innkeeper.agent.v1.BackupResult.removed:type_name -> innkeeper.agent.v1.SnapshotList
-	213, // 366: innkeeper.agent.v1.BackupSource.place:type_name -> innkeeper.agent.v1.BackupPlace
-	225, // 367: innkeeper.agent.v1.ListBackupFilesRequest.source:type_name -> innkeeper.agent.v1.BackupSource
-	228, // 368: innkeeper.agent.v1.ListBackupFilesResponse.files:type_name -> innkeeper.agent.v1.BackupFile
-	7,   // 369: innkeeper.agent.v1.BackupFile.type:type_name -> innkeeper.agent.v1.BackupFileType
-	352, // 370: innkeeper.agent.v1.BackupFile.modified_at:type_name -> google.protobuf.Timestamp
-	225, // 371: innkeeper.agent.v1.ListBackupMailboxesRequest.source:type_name -> innkeeper.agent.v1.BackupSource
-	231, // 372: innkeeper.agent.v1.ListBackupMailboxesResponse.mailboxes:type_name -> innkeeper.agent.v1.BackupMailbox
-	232, // 373: innkeeper.agent.v1.BackupMailbox.folders:type_name -> innkeeper.agent.v1.BackupMailFolder
-	225, // 374: innkeeper.agent.v1.StartRestoreRequest.source:type_name -> innkeeper.agent.v1.BackupSource
-	234, // 375: innkeeper.agent.v1.StartRestoreRequest.items:type_name -> innkeeper.agent.v1.RestoreItem
-	236, // 376: innkeeper.agent.v1.RestoreItem.database:type_name -> innkeeper.agent.v1.RestoreDatabase
-	235, // 377: innkeeper.agent.v1.RestoreItem.mailbox:type_name -> innkeeper.agent.v1.RestoreMailbox
-	240, // 378: innkeeper.agent.v1.ReadRestoreResponse.result:type_name -> innkeeper.agent.v1.RestoreResult
-	213, // 379: innkeeper.agent.v1.DeleteRepositoryRequest.place:type_name -> innkeeper.agent.v1.BackupPlace
-	225, // 380: innkeeper.agent.v1.DownloadBackupRequest.source:type_name -> innkeeper.agent.v1.BackupSource
-	246, // 381: innkeeper.agent.v1.DownloadBackupRequest.database:type_name -> innkeeper.agent.v1.BackupDatabase
-	244, // 382: innkeeper.agent.v1.DownloadBackupRequest.all:type_name -> innkeeper.agent.v1.AllOfBackup
-	245, // 383: innkeeper.agent.v1.AllOfBackup.texts:type_name -> innkeeper.agent.v1.TextFile
-	7,   // 384: innkeeper.agent.v1.DownloadBackupResponse.type:type_name -> innkeeper.agent.v1.BackupFileType
-	252, // 385: innkeeper.agent.v1.ReadUpdateResponse.update:type_name -> innkeeper.agent.v1.Update
-	8,   // 386: innkeeper.agent.v1.Update.step:type_name -> innkeeper.agent.v1.UpdateStep
-	9,   // 387: innkeeper.agent.v1.Update.result:type_name -> innkeeper.agent.v1.UpdateResult
-	352, // 388: innkeeper.agent.v1.Update.started_at:type_name -> google.protobuf.Timestamp
-	352, // 389: innkeeper.agent.v1.Update.ended_at:type_name -> google.protobuf.Timestamp
-	352, // 390: innkeeper.agent.v1.ListMessagesRequest.since:type_name -> google.protobuf.Timestamp
-	255, // 391: innkeeper.agent.v1.ListMessagesResponse.messages:type_name -> innkeeper.agent.v1.MailMessage
-	352, // 392: innkeeper.agent.v1.MailMessage.at:type_name -> google.protobuf.Timestamp
-	10,  // 393: innkeeper.agent.v1.MailMessage.state:type_name -> innkeeper.agent.v1.MailMessageState
-	258, // 394: innkeeper.agent.v1.ListMailQueueResponse.messages:type_name -> innkeeper.agent.v1.QueuedMessage
-	352, // 395: innkeeper.agent.v1.QueuedMessage.at:type_name -> google.protobuf.Timestamp
-	352, // 396: innkeeper.agent.v1.ReadMailReportsResponse.since:type_name -> google.protobuf.Timestamp
-	352, // 397: innkeeper.agent.v1.ReadMailReportsResponse.until:type_name -> google.protobuf.Timestamp
-	263, // 398: innkeeper.agent.v1.ReadMailReportsResponse.sources:type_name -> innkeeper.agent.v1.MailSource
-	352, // 399: innkeeper.agent.v1.OpenMailboxResponse.ticket_expires_at:type_name -> google.protobuf.Timestamp
-	352, // 400: innkeeper.agent.v1.OpenMailboxResponse.session_expires_at:type_name -> google.protobuf.Timestamp
-	278, // 401: innkeeper.agent.v1.SetFileAsideResponse.file:type_name -> innkeeper.agent.v1.FileAside
-	278, // 402: innkeeper.agent.v1.PutOriginalBackResponse.file:type_name -> innkeeper.agent.v1.FileAside
-	278, // 403: innkeeper.agent.v1.ListFilesAsideResponse.files:type_name -> innkeeper.agent.v1.FileAside
-	352, // 404: innkeeper.agent.v1.FileAside.at:type_name -> google.protobuf.Timestamp
-	352, // 405: innkeeper.agent.v1.FileAside.deleted_at:type_name -> google.protobuf.Timestamp
-	281, // 406: innkeeper.agent.v1.ListArrivalsResponse.arrivals:type_name -> innkeeper.agent.v1.Arrival
-	352, // 407: innkeeper.agent.v1.Arrival.modified_at:type_name -> google.protobuf.Timestamp
-	285, // 408: innkeeper.agent.v1.StartLookRequest.from:type_name -> innkeeper.agent.v1.OldAccount
-	318, // 409: innkeeper.agent.v1.OldAccount.server:type_name -> innkeeper.agent.v1.OldServer
-	11,  // 410: innkeeper.agent.v1.ReadLookResponse.trouble:type_name -> innkeeper.agent.v1.OldServerTrouble
-	292, // 411: innkeeper.agent.v1.StartMoveRequest.databases:type_name -> innkeeper.agent.v1.MoveDatabase
-	293, // 412: innkeeper.agent.v1.StartMoveRequest.passwords:type_name -> innkeeper.agent.v1.MovePassword
-	291, // 413: innkeeper.agent.v1.StartMoveRequest.mailboxes:type_name -> innkeeper.agent.v1.MoveMailbox
-	285, // 414: innkeeper.agent.v1.StartMoveRequest.from:type_name -> innkeeper.agent.v1.OldAccount
-	290, // 415: innkeeper.agent.v1.StartMoveRequest.names:type_name -> innkeeper.agent.v1.MoveName
-	297, // 416: innkeeper.agent.v1.ReadMoveResponse.result:type_name -> innkeeper.agent.v1.MoveResult
-	307, // 417: innkeeper.agent.v1.MoveResult.left:type_name -> innkeeper.agent.v1.MoveLeft
-	308, // 418: innkeeper.agent.v1.MoveResult.databases:type_name -> innkeeper.agent.v1.MovedDatabase
-	309, // 419: innkeeper.agent.v1.MoveResult.passwords:type_name -> innkeeper.agent.v1.MovedPassword
-	310, // 420: innkeeper.agent.v1.MoveResult.certificates:type_name -> innkeeper.agent.v1.MovedCertificate
-	306, // 421: innkeeper.agent.v1.MoveResult.mailboxes:type_name -> innkeeper.agent.v1.MovedMailbox
-	298, // 422: innkeeper.agent.v1.MoveResult.names:type_name -> innkeeper.agent.v1.MovedName
-	303, // 423: innkeeper.agent.v1.ReadFetchResponse.result:type_name -> innkeeper.agent.v1.FetchResult
-	285, // 424: innkeeper.agent.v1.DeleteArrivalRequest.from:type_name -> innkeeper.agent.v1.OldAccount
-	315, // 425: innkeeper.agent.v1.ListFtpSessionsResponse.sessions:type_name -> innkeeper.agent.v1.FtpSession
-	352, // 426: innkeeper.agent.v1.FtpSession.since:type_name -> google.protobuf.Timestamp
-	318, // 427: innkeeper.agent.v1.MeetOldServerRequest.server:type_name -> innkeeper.agent.v1.OldServer
-	11,  // 428: innkeeper.agent.v1.MeetOldServerResponse.trouble:type_name -> innkeeper.agent.v1.OldServerTrouble
-	318, // 429: innkeeper.agent.v1.StartOldServerListRequest.server:type_name -> innkeeper.agent.v1.OldServer
-	11,  // 430: innkeeper.agent.v1.ReadOldServerListResponse.trouble:type_name -> innkeeper.agent.v1.OldServerTrouble
-	328, // 431: innkeeper.agent.v1.StartComparisonRequest.sites:type_name -> innkeeper.agent.v1.ComparisonSite
-	285, // 432: innkeeper.agent.v1.StartComparisonRequest.from:type_name -> innkeeper.agent.v1.OldAccount
-	291, // 433: innkeeper.agent.v1.StartComparisonRequest.mailboxes:type_name -> innkeeper.agent.v1.MoveMailbox
-	11,  // 434: innkeeper.agent.v1.ReadComparisonResponse.trouble:type_name -> innkeeper.agent.v1.OldServerTrouble
-	285, // 435: innkeeper.agent.v1.StartOldTaskRequest.from:type_name -> innkeeper.agent.v1.OldAccount
-	333, // 436: innkeeper.agent.v1.StartOldTaskRequest.read_zones:type_name -> innkeeper.agent.v1.ReadOldZones
-	334, // 437: innkeeper.agent.v1.StartOldTaskRequest.change_zones:type_name -> innkeeper.agent.v1.ChangeOldZones
-	335, // 438: innkeeper.agent.v1.StartOldTaskRequest.pause:type_name -> innkeeper.agent.v1.PauseOldAccount
-	336, // 439: innkeeper.agent.v1.StartOldTaskRequest.lead:type_name -> innkeeper.agent.v1.LeadOldAccount
-	337, // 440: innkeeper.agent.v1.StartOldTaskRequest.free:type_name -> innkeeper.agent.v1.FreeOldAccount
-	11,  // 441: innkeeper.agent.v1.ReadOldTaskResponse.trouble:type_name -> innkeeper.agent.v1.OldServerTrouble
-	347, // 442: innkeeper.agent.v1.ReadUnpackResponse.progress:type_name -> innkeeper.agent.v1.UnpackProgress
-	17,  // 443: innkeeper.agent.v1.UnpackProgress.state:type_name -> innkeeper.agent.v1.UnpackProgress.State
-	350, // 444: innkeeper.agent.v1.FindDatabaseUsesResponse.uses:type_name -> innkeeper.agent.v1.DatabaseUse
-	18,  // 445: innkeeper.agent.v1.EnrollmentService.Enroll:input_type -> innkeeper.agent.v1.EnrollRequest
-	20,  // 446: innkeeper.agent.v1.AgentService.Connect:input_type -> innkeeper.agent.v1.ConnectRequest
-	211, // 447: innkeeper.agent.v1.AgentService.RenewCertificate:input_type -> innkeeper.agent.v1.RenewCertificateRequest
-	126, // 448: innkeeper.agent.v1.AgentService.Tunnel:input_type -> innkeeper.agent.v1.TunnelRequest
-	19,  // 449: innkeeper.agent.v1.EnrollmentService.Enroll:output_type -> innkeeper.agent.v1.EnrollResponse
-	57,  // 450: innkeeper.agent.v1.AgentService.Connect:output_type -> innkeeper.agent.v1.ConnectResponse
-	212, // 451: innkeeper.agent.v1.AgentService.RenewCertificate:output_type -> innkeeper.agent.v1.RenewCertificateResponse
-	127, // 452: innkeeper.agent.v1.AgentService.Tunnel:output_type -> innkeeper.agent.v1.TunnelResponse
-	449, // [449:453] is the sub-list for method output_type
-	445, // [445:449] is the sub-list for method input_type
-	445, // [445:445] is the sub-list for extension type_name
-	445, // [445:445] is the sub-list for extension extendee
-	0,   // [0:445] is the sub-list for field type_name
+	111, // 150: innkeeper.agent.v1.AgentRequest.compare_wordpress_copy:type_name -> innkeeper.agent.v1.CompareWordPressCopyRequest
+	60,  // 151: innkeeper.agent.v1.AgentResponse.error:type_name -> innkeeper.agent.v1.AgentError
+	135, // 152: innkeeper.agent.v1.AgentResponse.read_site_log:type_name -> innkeeper.agent.v1.ReadSiteLogResponse
+	90,  // 153: innkeeper.agent.v1.AgentResponse.read_database_sizes:type_name -> innkeeper.agent.v1.ReadDatabaseSizesResponse
+	92,  // 154: innkeeper.agent.v1.AgentResponse.open_database_tool:type_name -> innkeeper.agent.v1.OpenDatabaseToolResponse
+	119, // 155: innkeeper.agent.v1.AgentResponse.open_terminal:type_name -> innkeeper.agent.v1.OpenTerminalResponse
+	128, // 156: innkeeper.agent.v1.AgentResponse.file:type_name -> innkeeper.agent.v1.FileResponse
+	63,  // 157: innkeeper.agent.v1.AgentResponse.read_process_log:type_name -> innkeeper.agent.v1.ReadProcessLogResponse
+	66,  // 158: innkeeper.agent.v1.AgentResponse.restart_process:type_name -> innkeeper.agent.v1.RestartProcessResponse
+	68,  // 159: innkeeper.agent.v1.AgentResponse.run_process:type_name -> innkeeper.agent.v1.RunProcessResponse
+	70,  // 160: innkeeper.agent.v1.AgentResponse.list_process_runs:type_name -> innkeeper.agent.v1.ListProcessRunsResponse
+	72,  // 161: innkeeper.agent.v1.AgentResponse.build_process:type_name -> innkeeper.agent.v1.BuildProcessResponse
+	74,  // 162: innkeeper.agent.v1.AgentResponse.read_process_build:type_name -> innkeeper.agent.v1.ReadProcessBuildResponse
+	76,  // 163: innkeeper.agent.v1.AgentResponse.stop_process_build:type_name -> innkeeper.agent.v1.StopProcessBuildResponse
+	78,  // 164: innkeeper.agent.v1.AgentResponse.read_container_log:type_name -> innkeeper.agent.v1.ReadContainerLogResponse
+	80,  // 165: innkeeper.agent.v1.AgentResponse.restart_container_app:type_name -> innkeeper.agent.v1.RestartContainerAppResponse
+	86,  // 166: innkeeper.agent.v1.AgentResponse.read_volume_sizes:type_name -> innkeeper.agent.v1.ReadVolumeSizesResponse
+	82,  // 167: innkeeper.agent.v1.AgentResponse.update_container_images:type_name -> innkeeper.agent.v1.UpdateContainerImagesResponse
+	84,  // 168: innkeeper.agent.v1.AgentResponse.read_disk_space:type_name -> innkeeper.agent.v1.ReadDiskSpaceResponse
+	96,  // 169: innkeeper.agent.v1.AgentResponse.read_wordpress:type_name -> innkeeper.agent.v1.ReadWordPressResponse
+	104, // 170: innkeeper.agent.v1.AgentResponse.sign_in_wordpress:type_name -> innkeeper.agent.v1.SignInWordPressResponse
+	110, // 171: innkeeper.agent.v1.AgentResponse.start_wordpress_job:type_name -> innkeeper.agent.v1.StartWordPressJobResponse
+	116, // 172: innkeeper.agent.v1.AgentResponse.read_wordpress_job:type_name -> innkeeper.agent.v1.ReadWordPressJobResponse
+	221, // 173: innkeeper.agent.v1.AgentResponse.try_backup_place:type_name -> innkeeper.agent.v1.TryBackupPlaceResponse
+	224, // 174: innkeeper.agent.v1.AgentResponse.start_backup:type_name -> innkeeper.agent.v1.StartBackupResponse
+	227, // 175: innkeeper.agent.v1.AgentResponse.read_backup:type_name -> innkeeper.agent.v1.ReadBackupResponse
+	232, // 176: innkeeper.agent.v1.AgentResponse.list_backup_files:type_name -> innkeeper.agent.v1.ListBackupFilesResponse
+	242, // 177: innkeeper.agent.v1.AgentResponse.start_restore:type_name -> innkeeper.agent.v1.StartRestoreResponse
+	244, // 178: innkeeper.agent.v1.AgentResponse.read_restore:type_name -> innkeeper.agent.v1.ReadRestoreResponse
+	252, // 179: innkeeper.agent.v1.AgentResponse.download_backup:type_name -> innkeeper.agent.v1.DownloadBackupResponse
+	247, // 180: innkeeper.agent.v1.AgentResponse.delete_repository:type_name -> innkeeper.agent.v1.DeleteRepositoryResponse
+	176, // 181: innkeeper.agent.v1.AgentResponse.try_firewall:type_name -> innkeeper.agent.v1.TryFirewallResponse
+	178, // 182: innkeeper.agent.v1.AgentResponse.end_firewall_trial:type_name -> innkeeper.agent.v1.EndFirewallTrialResponse
+	180, // 183: innkeeper.agent.v1.AgentResponse.read_listeners:type_name -> innkeeper.agent.v1.ReadListenersResponse
+	156, // 184: innkeeper.agent.v1.AgentResponse.restart_node:type_name -> innkeeper.agent.v1.RestartNodeResponse
+	170, // 185: innkeeper.agent.v1.AgentResponse.empty_page_cache:type_name -> innkeeper.agent.v1.EmptyPageCacheResponse
+	254, // 186: innkeeper.agent.v1.AgentResponse.start_update:type_name -> innkeeper.agent.v1.StartUpdateResponse
+	256, // 187: innkeeper.agent.v1.AgentResponse.read_update:type_name -> innkeeper.agent.v1.ReadUpdateResponse
+	94,  // 188: innkeeper.agent.v1.AgentResponse.close_database_tool:type_name -> innkeeper.agent.v1.CloseDatabaseToolResponse
+	235, // 189: innkeeper.agent.v1.AgentResponse.list_backup_mailboxes:type_name -> innkeeper.agent.v1.ListBackupMailboxesResponse
+	259, // 190: innkeeper.agent.v1.AgentResponse.list_messages:type_name -> innkeeper.agent.v1.ListMessagesResponse
+	262, // 191: innkeeper.agent.v1.AgentResponse.list_mail_queue:type_name -> innkeeper.agent.v1.ListMailQueueResponse
+	265, // 192: innkeeper.agent.v1.AgentResponse.change_mail_queue:type_name -> innkeeper.agent.v1.ChangeMailQueueResponse
+	267, // 193: innkeeper.agent.v1.AgentResponse.read_mail_reports:type_name -> innkeeper.agent.v1.ReadMailReportsResponse
+	270, // 194: innkeeper.agent.v1.AgentResponse.open_mailbox:type_name -> innkeeper.agent.v1.OpenMailboxResponse
+	272, // 195: innkeeper.agent.v1.AgentResponse.close_mailbox:type_name -> innkeeper.agent.v1.CloseMailboxResponse
+	166, // 196: innkeeper.agent.v1.AgentResponse.read_site_attacks:type_name -> innkeeper.agent.v1.ReadSiteAttacksResponse
+	274, // 197: innkeeper.agent.v1.AgentResponse.start_file_check:type_name -> innkeeper.agent.v1.StartFileCheckResponse
+	276, // 198: innkeeper.agent.v1.AgentResponse.set_file_aside:type_name -> innkeeper.agent.v1.SetFileAsideResponse
+	278, // 199: innkeeper.agent.v1.AgentResponse.put_original_back:type_name -> innkeeper.agent.v1.PutOriginalBackResponse
+	280, // 200: innkeeper.agent.v1.AgentResponse.list_files_aside:type_name -> innkeeper.agent.v1.ListFilesAsideResponse
+	282, // 201: innkeeper.agent.v1.AgentResponse.put_file_back:type_name -> innkeeper.agent.v1.PutFileBackResponse
+	158, // 202: innkeeper.agent.v1.AgentResponse.visit_site:type_name -> innkeeper.agent.v1.VisitSiteResponse
+	164, // 203: innkeeper.agent.v1.AgentResponse.prepare_for_sites:type_name -> innkeeper.agent.v1.PrepareForSitesResponse
+	161, // 204: innkeeper.agent.v1.AgentResponse.check_files:type_name -> innkeeper.agent.v1.CheckFilesResponse
+	285, // 205: innkeeper.agent.v1.AgentResponse.list_arrivals:type_name -> innkeeper.agent.v1.ListArrivalsResponse
+	291, // 206: innkeeper.agent.v1.AgentResponse.start_look:type_name -> innkeeper.agent.v1.StartLookResponse
+	293, // 207: innkeeper.agent.v1.AgentResponse.read_look:type_name -> innkeeper.agent.v1.ReadLookResponse
+	299, // 208: innkeeper.agent.v1.AgentResponse.start_move:type_name -> innkeeper.agent.v1.StartMoveResponse
+	301, // 209: innkeeper.agent.v1.AgentResponse.read_move:type_name -> innkeeper.agent.v1.ReadMoveResponse
+	317, // 210: innkeeper.agent.v1.AgentResponse.delete_arrival:type_name -> innkeeper.agent.v1.DeleteArrivalResponse
+	305, // 211: innkeeper.agent.v1.AgentResponse.start_fetch:type_name -> innkeeper.agent.v1.StartFetchResponse
+	307, // 212: innkeeper.agent.v1.AgentResponse.read_fetch:type_name -> innkeeper.agent.v1.ReadFetchResponse
+	310, // 213: innkeeper.agent.v1.AgentResponse.end_fetch:type_name -> innkeeper.agent.v1.EndFetchResponse
+	319, // 214: innkeeper.agent.v1.AgentResponse.list_ftp_sessions:type_name -> innkeeper.agent.v1.ListFtpSessionsResponse
+	322, // 215: innkeeper.agent.v1.AgentResponse.end_ftp_session:type_name -> innkeeper.agent.v1.EndFtpSessionResponse
+	325, // 216: innkeeper.agent.v1.AgentResponse.meet_old_server:type_name -> innkeeper.agent.v1.MeetOldServerResponse
+	327, // 217: innkeeper.agent.v1.AgentResponse.start_old_server_list:type_name -> innkeeper.agent.v1.StartOldServerListResponse
+	329, // 218: innkeeper.agent.v1.AgentResponse.read_old_server_list:type_name -> innkeeper.agent.v1.ReadOldServerListResponse
+	331, // 219: innkeeper.agent.v1.AgentResponse.forget_old_server:type_name -> innkeeper.agent.v1.ForgetOldServerResponse
+	334, // 220: innkeeper.agent.v1.AgentResponse.start_comparison:type_name -> innkeeper.agent.v1.StartComparisonResponse
+	336, // 221: innkeeper.agent.v1.AgentResponse.read_comparison:type_name -> innkeeper.agent.v1.ReadComparisonResponse
+	343, // 222: innkeeper.agent.v1.AgentResponse.start_old_task:type_name -> innkeeper.agent.v1.StartOldTaskResponse
+	347, // 223: innkeeper.agent.v1.AgentResponse.read_old_task:type_name -> innkeeper.agent.v1.ReadOldTaskResponse
+	345, // 224: innkeeper.agent.v1.AgentResponse.count_written:type_name -> innkeeper.agent.v1.CountWrittenResponse
+	289, // 225: innkeeper.agent.v1.AgentResponse.upload_archive:type_name -> innkeeper.agent.v1.UploadArchiveResponse
+	349, // 226: innkeeper.agent.v1.AgentResponse.start_unpack:type_name -> innkeeper.agent.v1.StartUnpackResponse
+	351, // 227: innkeeper.agent.v1.AgentResponse.read_unpack:type_name -> innkeeper.agent.v1.ReadUnpackResponse
+	354, // 228: innkeeper.agent.v1.AgentResponse.find_database_uses:type_name -> innkeeper.agent.v1.FindDatabaseUsesResponse
+	99,  // 229: innkeeper.agent.v1.AgentResponse.read_held_mail:type_name -> innkeeper.agent.v1.ReadHeldMailResponse
+	112, // 230: innkeeper.agent.v1.AgentResponse.compare_wordpress_copy:type_name -> innkeeper.agent.v1.CompareWordPressCopyResponse
+	14,  // 231: innkeeper.agent.v1.AgentError.code:type_name -> innkeeper.agent.v1.AgentError.Code
+	6,   // 232: innkeeper.agent.v1.ReadSiteLogRequest.log:type_name -> innkeeper.agent.v1.SiteLog
+	357, // 233: innkeeper.agent.v1.ReadProcessLogRequest.since:type_name -> google.protobuf.Timestamp
+	64,  // 234: innkeeper.agent.v1.ReadProcessLogResponse.lines:type_name -> innkeeper.agent.v1.ProcessLogLine
+	357, // 235: innkeeper.agent.v1.ProcessLogLine.time:type_name -> google.protobuf.Timestamp
+	357, // 236: innkeeper.agent.v1.ListProcessRunsRequest.since:type_name -> google.protobuf.Timestamp
+	88,  // 237: innkeeper.agent.v1.ListProcessRunsResponse.runs:type_name -> innkeeper.agent.v1.ProcessRun
+	357, // 238: innkeeper.agent.v1.ReadProcessBuildRequest.since:type_name -> google.protobuf.Timestamp
+	88,  // 239: innkeeper.agent.v1.ReadProcessBuildResponse.build:type_name -> innkeeper.agent.v1.ProcessRun
+	64,  // 240: innkeeper.agent.v1.ReadProcessBuildResponse.lines:type_name -> innkeeper.agent.v1.ProcessLogLine
+	357, // 241: innkeeper.agent.v1.ReadContainerLogRequest.since:type_name -> google.protobuf.Timestamp
+	64,  // 242: innkeeper.agent.v1.ReadContainerLogResponse.lines:type_name -> innkeeper.agent.v1.ProcessLogLine
+	87,  // 243: innkeeper.agent.v1.ReadVolumeSizesResponse.volumes:type_name -> innkeeper.agent.v1.VolumeSize
+	15,  // 244: innkeeper.agent.v1.ProcessRun.state:type_name -> innkeeper.agent.v1.ProcessRun.State
+	357, // 245: innkeeper.agent.v1.ProcessRun.started_at:type_name -> google.protobuf.Timestamp
+	357, // 246: innkeeper.agent.v1.ProcessRun.ended_at:type_name -> google.protobuf.Timestamp
+	134, // 247: innkeeper.agent.v1.ReadDatabaseSizesResponse.sizes:type_name -> innkeeper.agent.v1.DatabaseSize
+	357, // 248: innkeeper.agent.v1.OpenDatabaseToolResponse.ticket_expires_at:type_name -> google.protobuf.Timestamp
+	357, // 249: innkeeper.agent.v1.OpenDatabaseToolResponse.session_expires_at:type_name -> google.protobuf.Timestamp
+	101, // 250: innkeeper.agent.v1.ReadWordPressResponse.plugins:type_name -> innkeeper.agent.v1.WordPressExtension
+	101, // 251: innkeeper.agent.v1.ReadWordPressResponse.themes:type_name -> innkeeper.agent.v1.WordPressExtension
+	102, // 252: innkeeper.agent.v1.ReadWordPressResponse.administrators:type_name -> innkeeper.agent.v1.WordPressAdministrator
+	97,  // 253: innkeeper.agent.v1.ReadWordPressResponse.held:type_name -> innkeeper.agent.v1.WordPressHeld
+	100, // 254: innkeeper.agent.v1.ReadHeldMailResponse.mails:type_name -> innkeeper.agent.v1.HeldMail
+	357, // 255: innkeeper.agent.v1.HeldMail.held_at:type_name -> google.protobuf.Timestamp
+	357, // 256: innkeeper.agent.v1.SignInWordPressResponse.expires_at:type_name -> google.protobuf.Timestamp
+	106, // 257: innkeeper.agent.v1.StartWordPressJobRequest.update:type_name -> innkeeper.agent.v1.WordPressUpdate
+	107, // 258: innkeeper.agent.v1.StartWordPressJobRequest.undo:type_name -> innkeeper.agent.v1.WordPressUndo
+	108, // 259: innkeeper.agent.v1.StartWordPressJobRequest.move:type_name -> innkeeper.agent.v1.WordPressMove
+	109, // 260: innkeeper.agent.v1.StartWordPressJobRequest.bring:type_name -> innkeeper.agent.v1.WordPressBring
+	114, // 261: innkeeper.agent.v1.CompareWordPressCopyResponse.changes:type_name -> innkeeper.agent.v1.WordPressChange
+	113, // 262: innkeeper.agent.v1.CompareWordPressCopyResponse.since:type_name -> innkeeper.agent.v1.WordPressSince
+	117, // 263: innkeeper.agent.v1.ReadWordPressJobResponse.job:type_name -> innkeeper.agent.v1.WordPressJob
+	357, // 264: innkeeper.agent.v1.ReadWordPressJobResponse.copy_made_at:type_name -> google.protobuf.Timestamp
+	16,  // 265: innkeeper.agent.v1.WordPressJob.state:type_name -> innkeeper.agent.v1.WordPressJob.State
+	357, // 266: innkeeper.agent.v1.WordPressJob.started_at:type_name -> google.protobuf.Timestamp
+	357, // 267: innkeeper.agent.v1.WordPressJob.ended_at:type_name -> google.protobuf.Timestamp
+	130, // 268: innkeeper.agent.v1.OpenTerminalRequest.size:type_name -> innkeeper.agent.v1.TerminalSize
+	121, // 269: innkeeper.agent.v1.FileRequest.list:type_name -> innkeeper.agent.v1.FilePath
+	121, // 270: innkeeper.agent.v1.FileRequest.make_directory:type_name -> innkeeper.agent.v1.FilePath
+	123, // 271: innkeeper.agent.v1.FileRequest.rename:type_name -> innkeeper.agent.v1.RenameFile
+	124, // 272: innkeeper.agent.v1.FileRequest.remove:type_name -> innkeeper.agent.v1.RemoveFile
+	125, // 273: innkeeper.agent.v1.FileRequest.change_mode:type_name -> innkeeper.agent.v1.ChangeFileMode
+	126, // 274: innkeeper.agent.v1.FileRequest.read:type_name -> innkeeper.agent.v1.ReadFile
+	127, // 275: innkeeper.agent.v1.FileRequest.write:type_name -> innkeeper.agent.v1.WriteFile
+	122, // 276: innkeeper.agent.v1.FileRequest.find:type_name -> innkeeper.agent.v1.FindFiles
+	121, // 277: innkeeper.agent.v1.FileRequest.pack:type_name -> innkeeper.agent.v1.FilePath
+	129, // 278: innkeeper.agent.v1.FileResponse.entries:type_name -> innkeeper.agent.v1.FileEntry
+	129, // 279: innkeeper.agent.v1.FileResponse.entry:type_name -> innkeeper.agent.v1.FileEntry
+	129, // 280: innkeeper.agent.v1.FileResponse.found:type_name -> innkeeper.agent.v1.FileEntry
+	357, // 281: innkeeper.agent.v1.FileEntry.modified:type_name -> google.protobuf.Timestamp
+	133, // 282: innkeeper.agent.v1.TunnelRequest.end:type_name -> innkeeper.agent.v1.TunnelEnd
+	130, // 283: innkeeper.agent.v1.TunnelResponse.size:type_name -> innkeeper.agent.v1.TerminalSize
+	137, // 284: innkeeper.agent.v1.DesiredState.objects:type_name -> innkeeper.agent.v1.DesiredObject
+	151, // 285: innkeeper.agent.v1.DesiredObject.account:type_name -> innkeeper.agent.v1.AccountSpec
+	181, // 286: innkeeper.agent.v1.DesiredObject.edge:type_name -> innkeeper.agent.v1.EdgeSpec
+	182, // 287: innkeeper.agent.v1.DesiredObject.site:type_name -> innkeeper.agent.v1.SiteSpec
+	193, // 288: innkeeper.agent.v1.DesiredObject.database:type_name -> innkeeper.agent.v1.DatabaseSpec
+	194, // 289: innkeeper.agent.v1.DesiredObject.database_user:type_name -> innkeeper.agent.v1.DatabaseUserSpec
+	195, // 290: innkeeper.agent.v1.DesiredObject.database_tools:type_name -> innkeeper.agent.v1.DatabaseToolsSpec
+	196, // 291: innkeeper.agent.v1.DesiredObject.process:type_name -> innkeeper.agent.v1.ProcessSpec
+	203, // 292: innkeeper.agent.v1.DesiredObject.container_app:type_name -> innkeeper.agent.v1.ContainerAppSpec
+	199, // 293: innkeeper.agent.v1.DesiredObject.app_installation:type_name -> innkeeper.agent.v1.AppInstallationSpec
+	171, // 294: innkeeper.agent.v1.DesiredObject.firewall:type_name -> innkeeper.agent.v1.FirewallSpec
+	172, // 295: innkeeper.agent.v1.DesiredObject.guard:type_name -> innkeeper.agent.v1.GuardSpec
+	154, // 296: innkeeper.agent.v1.DesiredObject.quotas:type_name -> innkeeper.agent.v1.QuotasSpec
+	147, // 297: innkeeper.agent.v1.DesiredObject.zone:type_name -> innkeeper.agent.v1.ZoneSpec
+	140, // 298: innkeeper.agent.v1.DesiredObject.mail_server:type_name -> innkeeper.agent.v1.MailServerSpec
+	144, // 299: innkeeper.agent.v1.DesiredObject.mail_domain:type_name -> innkeeper.agent.v1.MailDomainSpec
+	139, // 300: innkeeper.agent.v1.DesiredObject.virus_scanner:type_name -> innkeeper.agent.v1.VirusScannerSpec
+	138, // 301: innkeeper.agent.v1.DesiredObject.ftp_server:type_name -> innkeeper.agent.v1.FtpServerSpec
+	198, // 302: innkeeper.agent.v1.MailServerSpec.seal:type_name -> innkeeper.agent.v1.SealedValue
+	142, // 303: innkeeper.agent.v1.MailServerSpec.relay:type_name -> innkeeper.agent.v1.MailRelay
+	143, // 304: innkeeper.agent.v1.MailServerSpec.projects:type_name -> innkeeper.agent.v1.MailProject
+	141, // 305: innkeeper.agent.v1.MailServerSpec.let_go:type_name -> innkeeper.agent.v1.MailLetGo
+	198, // 306: innkeeper.agent.v1.MailRelay.password:type_name -> innkeeper.agent.v1.SealedValue
+	145, // 307: innkeeper.agent.v1.MailDomainSpec.mailboxes:type_name -> innkeeper.agent.v1.MailboxSpec
+	146, // 308: innkeeper.agent.v1.MailDomainSpec.addresses:type_name -> innkeeper.agent.v1.MailAddressSpec
+	198, // 309: innkeeper.agent.v1.MailDomainSpec.key:type_name -> innkeeper.agent.v1.SealedValue
+	150, // 310: innkeeper.agent.v1.ZoneSpec.records:type_name -> innkeeper.agent.v1.ZoneRecords
+	148, // 311: innkeeper.agent.v1.ZoneSpec.key:type_name -> innkeeper.agent.v1.ZoneKey
+	149, // 312: innkeeper.agent.v1.ZoneSpec.copies:type_name -> innkeeper.agent.v1.ZoneCopy
+	198, // 313: innkeeper.agent.v1.ZoneKey.private:type_name -> innkeeper.agent.v1.SealedValue
+	198, // 314: innkeeper.agent.v1.ZoneCopy.secret:type_name -> innkeeper.agent.v1.SealedValue
+	214, // 315: innkeeper.agent.v1.AccountSpec.limits:type_name -> innkeeper.agent.v1.AccountLimits
+	153, // 316: innkeeper.agent.v1.AccountSpec.ssh_keys:type_name -> innkeeper.agent.v1.SshKey
+	152, // 317: innkeeper.agent.v1.AccountSpec.ftp_accounts:type_name -> innkeeper.agent.v1.FtpAccountSpec
+	160, // 318: innkeeper.agent.v1.CheckFilesRequest.add:type_name -> innkeeper.agent.v1.FilePart
+	162, // 319: innkeeper.agent.v1.CheckFilesResponse.found:type_name -> innkeeper.agent.v1.FoundVirus
+	167, // 320: innkeeper.agent.v1.ReadSiteAttacksResponse.attacks:type_name -> innkeeper.agent.v1.SiteAttack
+	357, // 321: innkeeper.agent.v1.SiteAttack.at:type_name -> google.protobuf.Timestamp
+	168, // 322: innkeeper.agent.v1.SiteAttack.signs:type_name -> innkeeper.agent.v1.SiteAttackSign
+	174, // 323: innkeeper.agent.v1.FirewallSpec.ports:type_name -> innkeeper.agent.v1.FirewallPort
+	357, // 324: innkeeper.agent.v1.FirewallSpec.chosen_at:type_name -> google.protobuf.Timestamp
+	173, // 325: innkeeper.agent.v1.GuardSpec.bans:type_name -> innkeeper.agent.v1.GuardBan
+	357, // 326: innkeeper.agent.v1.GuardBan.until:type_name -> google.protobuf.Timestamp
+	362, // 327: innkeeper.agent.v1.FirewallPort.protocol:type_name -> innkeeper.firewall.v1.Protocol
+	171, // 328: innkeeper.agent.v1.TryFirewallRequest.spec:type_name -> innkeeper.agent.v1.FirewallSpec
+	358, // 329: innkeeper.agent.v1.TryFirewallRequest.back_after:type_name -> google.protobuf.Duration
+	361, // 330: innkeeper.agent.v1.ReadListenersResponse.listeners:type_name -> innkeeper.firewall.v1.Listener
+	192, // 331: innkeeper.agent.v1.SiteSpec.domains:type_name -> innkeeper.agent.v1.SiteDomain
+	191, // 332: innkeeper.agent.v1.SiteSpec.php:type_name -> innkeeper.agent.v1.PhpSpec
+	190, // 333: innkeeper.agent.v1.SiteSpec.path_routes:type_name -> innkeeper.agent.v1.SitePathRoute
+	184, // 334: innkeeper.agent.v1.SiteSpec.rules:type_name -> innkeeper.agent.v1.SiteRulesSpec
+	183, // 335: innkeeper.agent.v1.SiteSpec.copy:type_name -> innkeeper.agent.v1.SiteCopySpec
+	357, // 336: innkeeper.agent.v1.SiteCopySpec.made_at:type_name -> google.protobuf.Timestamp
+	186, // 337: innkeeper.agent.v1.SiteRulesSpec.redirects:type_name -> innkeeper.agent.v1.SiteRedirectSpec
+	187, // 338: innkeeper.agent.v1.SiteRulesSpec.access:type_name -> innkeeper.agent.v1.SiteAccessSpec
+	189, // 339: innkeeper.agent.v1.SiteRulesSpec.headers:type_name -> innkeeper.agent.v1.SiteHeaderSpec
+	185, // 340: innkeeper.agent.v1.SiteRulesSpec.filter_exceptions:type_name -> innkeeper.agent.v1.SiteFilterExceptionSpec
+	188, // 341: innkeeper.agent.v1.SiteAccessSpec.users:type_name -> innkeeper.agent.v1.SiteAccessUserSpec
+	213, // 342: innkeeper.agent.v1.DatabaseUserSpec.grants:type_name -> innkeeper.agent.v1.DatabaseGrantSpec
+	197, // 343: innkeeper.agent.v1.ProcessSpec.environment:type_name -> innkeeper.agent.v1.EnvironmentEntry
+	198, // 344: innkeeper.agent.v1.EnvironmentEntry.value:type_name -> innkeeper.agent.v1.SealedValue
+	198, // 345: innkeeper.agent.v1.AppInstallationSpec.database_password:type_name -> innkeeper.agent.v1.SealedValue
+	200, // 346: innkeeper.agent.v1.AppInstallationSpec.wordpress:type_name -> innkeeper.agent.v1.WordPressInstallation
+	202, // 347: innkeeper.agent.v1.AppInstallationSpec.laravel:type_name -> innkeeper.agent.v1.LaravelInstallation
+	201, // 348: innkeeper.agent.v1.AppInstallationSpec.wordpress_copy:type_name -> innkeeper.agent.v1.WordPressCopy
+	204, // 349: innkeeper.agent.v1.ContainerAppSpec.services:type_name -> innkeeper.agent.v1.ContainerServiceSpec
+	212, // 350: innkeeper.agent.v1.ContainerAppSpec.registry_logins:type_name -> innkeeper.agent.v1.RegistryLoginSpec
+	205, // 351: innkeeper.agent.v1.ContainerServiceSpec.entrypoint:type_name -> innkeeper.agent.v1.StringList
+	205, // 352: innkeeper.agent.v1.ContainerServiceSpec.command:type_name -> innkeeper.agent.v1.StringList
+	206, // 353: innkeeper.agent.v1.ContainerServiceSpec.environment:type_name -> innkeeper.agent.v1.ContainerVariable
+	207, // 354: innkeeper.agent.v1.ContainerServiceSpec.ports:type_name -> innkeeper.agent.v1.ContainerPort
+	208, // 355: innkeeper.agent.v1.ContainerServiceSpec.mounts:type_name -> innkeeper.agent.v1.ContainerMount
+	209, // 356: innkeeper.agent.v1.ContainerServiceSpec.files:type_name -> innkeeper.agent.v1.ContainerFile
+	210, // 357: innkeeper.agent.v1.ContainerServiceSpec.depends_on:type_name -> innkeeper.agent.v1.ContainerDependency
+	211, // 358: innkeeper.agent.v1.ContainerServiceSpec.health_check:type_name -> innkeeper.agent.v1.ContainerHealthCheck
+	198, // 359: innkeeper.agent.v1.ContainerVariable.parts:type_name -> innkeeper.agent.v1.SealedValue
+	198, // 360: innkeeper.agent.v1.RegistryLoginSpec.password:type_name -> innkeeper.agent.v1.SealedValue
+	358, // 361: innkeeper.agent.v1.Welcome.heartbeat_interval:type_name -> google.protobuf.Duration
+	219, // 362: innkeeper.agent.v1.BackupPlace.s3:type_name -> innkeeper.agent.v1.S3BackupPlace
+	218, // 363: innkeeper.agent.v1.TryBackupPlaceRequest.place:type_name -> innkeeper.agent.v1.BackupPlace
+	218, // 364: innkeeper.agent.v1.StartBackupRequest.place:type_name -> innkeeper.agent.v1.BackupPlace
+	223, // 365: innkeeper.agent.v1.StartBackupRequest.keep:type_name -> innkeeper.agent.v1.BackupRetention
+	218, // 366: innkeeper.agent.v1.StartOwnBackupRequest.place:type_name -> innkeeper.agent.v1.BackupPlace
+	223, // 367: innkeeper.agent.v1.StartOwnBackupRequest.keep:type_name -> innkeeper.agent.v1.BackupRetention
+	228, // 368: innkeeper.agent.v1.ReadBackupResponse.result:type_name -> innkeeper.agent.v1.BackupResult
+	229, // 369: innkeeper.agent.v1.BackupResult.snapshots:type_name -> innkeeper.agent.v1.SnapshotList
+	229, // 370: innkeeper.agent.v1.BackupResult.removed:type_name -> innkeeper.agent.v1.SnapshotList
+	218, // 371: innkeeper.agent.v1.BackupSource.place:type_name -> innkeeper.agent.v1.BackupPlace
+	230, // 372: innkeeper.agent.v1.ListBackupFilesRequest.source:type_name -> innkeeper.agent.v1.BackupSource
+	233, // 373: innkeeper.agent.v1.ListBackupFilesResponse.files:type_name -> innkeeper.agent.v1.BackupFile
+	7,   // 374: innkeeper.agent.v1.BackupFile.type:type_name -> innkeeper.agent.v1.BackupFileType
+	357, // 375: innkeeper.agent.v1.BackupFile.modified_at:type_name -> google.protobuf.Timestamp
+	230, // 376: innkeeper.agent.v1.ListBackupMailboxesRequest.source:type_name -> innkeeper.agent.v1.BackupSource
+	236, // 377: innkeeper.agent.v1.ListBackupMailboxesResponse.mailboxes:type_name -> innkeeper.agent.v1.BackupMailbox
+	237, // 378: innkeeper.agent.v1.BackupMailbox.folders:type_name -> innkeeper.agent.v1.BackupMailFolder
+	230, // 379: innkeeper.agent.v1.StartRestoreRequest.source:type_name -> innkeeper.agent.v1.BackupSource
+	239, // 380: innkeeper.agent.v1.StartRestoreRequest.items:type_name -> innkeeper.agent.v1.RestoreItem
+	241, // 381: innkeeper.agent.v1.RestoreItem.database:type_name -> innkeeper.agent.v1.RestoreDatabase
+	240, // 382: innkeeper.agent.v1.RestoreItem.mailbox:type_name -> innkeeper.agent.v1.RestoreMailbox
+	245, // 383: innkeeper.agent.v1.ReadRestoreResponse.result:type_name -> innkeeper.agent.v1.RestoreResult
+	218, // 384: innkeeper.agent.v1.DeleteRepositoryRequest.place:type_name -> innkeeper.agent.v1.BackupPlace
+	230, // 385: innkeeper.agent.v1.DownloadBackupRequest.source:type_name -> innkeeper.agent.v1.BackupSource
+	251, // 386: innkeeper.agent.v1.DownloadBackupRequest.database:type_name -> innkeeper.agent.v1.BackupDatabase
+	249, // 387: innkeeper.agent.v1.DownloadBackupRequest.all:type_name -> innkeeper.agent.v1.AllOfBackup
+	250, // 388: innkeeper.agent.v1.AllOfBackup.texts:type_name -> innkeeper.agent.v1.TextFile
+	7,   // 389: innkeeper.agent.v1.DownloadBackupResponse.type:type_name -> innkeeper.agent.v1.BackupFileType
+	257, // 390: innkeeper.agent.v1.ReadUpdateResponse.update:type_name -> innkeeper.agent.v1.Update
+	8,   // 391: innkeeper.agent.v1.Update.step:type_name -> innkeeper.agent.v1.UpdateStep
+	9,   // 392: innkeeper.agent.v1.Update.result:type_name -> innkeeper.agent.v1.UpdateResult
+	357, // 393: innkeeper.agent.v1.Update.started_at:type_name -> google.protobuf.Timestamp
+	357, // 394: innkeeper.agent.v1.Update.ended_at:type_name -> google.protobuf.Timestamp
+	357, // 395: innkeeper.agent.v1.ListMessagesRequest.since:type_name -> google.protobuf.Timestamp
+	260, // 396: innkeeper.agent.v1.ListMessagesResponse.messages:type_name -> innkeeper.agent.v1.MailMessage
+	357, // 397: innkeeper.agent.v1.MailMessage.at:type_name -> google.protobuf.Timestamp
+	10,  // 398: innkeeper.agent.v1.MailMessage.state:type_name -> innkeeper.agent.v1.MailMessageState
+	263, // 399: innkeeper.agent.v1.ListMailQueueResponse.messages:type_name -> innkeeper.agent.v1.QueuedMessage
+	357, // 400: innkeeper.agent.v1.QueuedMessage.at:type_name -> google.protobuf.Timestamp
+	357, // 401: innkeeper.agent.v1.ReadMailReportsResponse.since:type_name -> google.protobuf.Timestamp
+	357, // 402: innkeeper.agent.v1.ReadMailReportsResponse.until:type_name -> google.protobuf.Timestamp
+	268, // 403: innkeeper.agent.v1.ReadMailReportsResponse.sources:type_name -> innkeeper.agent.v1.MailSource
+	357, // 404: innkeeper.agent.v1.OpenMailboxResponse.ticket_expires_at:type_name -> google.protobuf.Timestamp
+	357, // 405: innkeeper.agent.v1.OpenMailboxResponse.session_expires_at:type_name -> google.protobuf.Timestamp
+	283, // 406: innkeeper.agent.v1.SetFileAsideResponse.file:type_name -> innkeeper.agent.v1.FileAside
+	283, // 407: innkeeper.agent.v1.PutOriginalBackResponse.file:type_name -> innkeeper.agent.v1.FileAside
+	283, // 408: innkeeper.agent.v1.ListFilesAsideResponse.files:type_name -> innkeeper.agent.v1.FileAside
+	357, // 409: innkeeper.agent.v1.FileAside.at:type_name -> google.protobuf.Timestamp
+	357, // 410: innkeeper.agent.v1.FileAside.deleted_at:type_name -> google.protobuf.Timestamp
+	286, // 411: innkeeper.agent.v1.ListArrivalsResponse.arrivals:type_name -> innkeeper.agent.v1.Arrival
+	357, // 412: innkeeper.agent.v1.Arrival.modified_at:type_name -> google.protobuf.Timestamp
+	290, // 413: innkeeper.agent.v1.StartLookRequest.from:type_name -> innkeeper.agent.v1.OldAccount
+	323, // 414: innkeeper.agent.v1.OldAccount.server:type_name -> innkeeper.agent.v1.OldServer
+	11,  // 415: innkeeper.agent.v1.ReadLookResponse.trouble:type_name -> innkeeper.agent.v1.OldServerTrouble
+	297, // 416: innkeeper.agent.v1.StartMoveRequest.databases:type_name -> innkeeper.agent.v1.MoveDatabase
+	298, // 417: innkeeper.agent.v1.StartMoveRequest.passwords:type_name -> innkeeper.agent.v1.MovePassword
+	296, // 418: innkeeper.agent.v1.StartMoveRequest.mailboxes:type_name -> innkeeper.agent.v1.MoveMailbox
+	290, // 419: innkeeper.agent.v1.StartMoveRequest.from:type_name -> innkeeper.agent.v1.OldAccount
+	295, // 420: innkeeper.agent.v1.StartMoveRequest.names:type_name -> innkeeper.agent.v1.MoveName
+	302, // 421: innkeeper.agent.v1.ReadMoveResponse.result:type_name -> innkeeper.agent.v1.MoveResult
+	312, // 422: innkeeper.agent.v1.MoveResult.left:type_name -> innkeeper.agent.v1.MoveLeft
+	313, // 423: innkeeper.agent.v1.MoveResult.databases:type_name -> innkeeper.agent.v1.MovedDatabase
+	314, // 424: innkeeper.agent.v1.MoveResult.passwords:type_name -> innkeeper.agent.v1.MovedPassword
+	315, // 425: innkeeper.agent.v1.MoveResult.certificates:type_name -> innkeeper.agent.v1.MovedCertificate
+	311, // 426: innkeeper.agent.v1.MoveResult.mailboxes:type_name -> innkeeper.agent.v1.MovedMailbox
+	303, // 427: innkeeper.agent.v1.MoveResult.names:type_name -> innkeeper.agent.v1.MovedName
+	308, // 428: innkeeper.agent.v1.ReadFetchResponse.result:type_name -> innkeeper.agent.v1.FetchResult
+	290, // 429: innkeeper.agent.v1.DeleteArrivalRequest.from:type_name -> innkeeper.agent.v1.OldAccount
+	320, // 430: innkeeper.agent.v1.ListFtpSessionsResponse.sessions:type_name -> innkeeper.agent.v1.FtpSession
+	357, // 431: innkeeper.agent.v1.FtpSession.since:type_name -> google.protobuf.Timestamp
+	323, // 432: innkeeper.agent.v1.MeetOldServerRequest.server:type_name -> innkeeper.agent.v1.OldServer
+	11,  // 433: innkeeper.agent.v1.MeetOldServerResponse.trouble:type_name -> innkeeper.agent.v1.OldServerTrouble
+	323, // 434: innkeeper.agent.v1.StartOldServerListRequest.server:type_name -> innkeeper.agent.v1.OldServer
+	11,  // 435: innkeeper.agent.v1.ReadOldServerListResponse.trouble:type_name -> innkeeper.agent.v1.OldServerTrouble
+	333, // 436: innkeeper.agent.v1.StartComparisonRequest.sites:type_name -> innkeeper.agent.v1.ComparisonSite
+	290, // 437: innkeeper.agent.v1.StartComparisonRequest.from:type_name -> innkeeper.agent.v1.OldAccount
+	296, // 438: innkeeper.agent.v1.StartComparisonRequest.mailboxes:type_name -> innkeeper.agent.v1.MoveMailbox
+	11,  // 439: innkeeper.agent.v1.ReadComparisonResponse.trouble:type_name -> innkeeper.agent.v1.OldServerTrouble
+	290, // 440: innkeeper.agent.v1.StartOldTaskRequest.from:type_name -> innkeeper.agent.v1.OldAccount
+	338, // 441: innkeeper.agent.v1.StartOldTaskRequest.read_zones:type_name -> innkeeper.agent.v1.ReadOldZones
+	339, // 442: innkeeper.agent.v1.StartOldTaskRequest.change_zones:type_name -> innkeeper.agent.v1.ChangeOldZones
+	340, // 443: innkeeper.agent.v1.StartOldTaskRequest.pause:type_name -> innkeeper.agent.v1.PauseOldAccount
+	341, // 444: innkeeper.agent.v1.StartOldTaskRequest.lead:type_name -> innkeeper.agent.v1.LeadOldAccount
+	342, // 445: innkeeper.agent.v1.StartOldTaskRequest.free:type_name -> innkeeper.agent.v1.FreeOldAccount
+	11,  // 446: innkeeper.agent.v1.ReadOldTaskResponse.trouble:type_name -> innkeeper.agent.v1.OldServerTrouble
+	352, // 447: innkeeper.agent.v1.ReadUnpackResponse.progress:type_name -> innkeeper.agent.v1.UnpackProgress
+	17,  // 448: innkeeper.agent.v1.UnpackProgress.state:type_name -> innkeeper.agent.v1.UnpackProgress.State
+	355, // 449: innkeeper.agent.v1.FindDatabaseUsesResponse.uses:type_name -> innkeeper.agent.v1.DatabaseUse
+	18,  // 450: innkeeper.agent.v1.EnrollmentService.Enroll:input_type -> innkeeper.agent.v1.EnrollRequest
+	20,  // 451: innkeeper.agent.v1.AgentService.Connect:input_type -> innkeeper.agent.v1.ConnectRequest
+	216, // 452: innkeeper.agent.v1.AgentService.RenewCertificate:input_type -> innkeeper.agent.v1.RenewCertificateRequest
+	131, // 453: innkeeper.agent.v1.AgentService.Tunnel:input_type -> innkeeper.agent.v1.TunnelRequest
+	19,  // 454: innkeeper.agent.v1.EnrollmentService.Enroll:output_type -> innkeeper.agent.v1.EnrollResponse
+	57,  // 455: innkeeper.agent.v1.AgentService.Connect:output_type -> innkeeper.agent.v1.ConnectResponse
+	217, // 456: innkeeper.agent.v1.AgentService.RenewCertificate:output_type -> innkeeper.agent.v1.RenewCertificateResponse
+	132, // 457: innkeeper.agent.v1.AgentService.Tunnel:output_type -> innkeeper.agent.v1.TunnelResponse
+	454, // [454:458] is the sub-list for method output_type
+	450, // [450:454] is the sub-list for method input_type
+	450, // [450:450] is the sub-list for extension type_name
+	450, // [450:450] is the sub-list for extension extendee
+	0,   // [0:450] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_agent_v1_agent_proto_init() }
@@ -29496,6 +29996,7 @@ func file_innkeeper_agent_v1_agent_proto_init() {
 		(*AgentRequest_ReadUnpack)(nil),
 		(*AgentRequest_FindDatabaseUses)(nil),
 		(*AgentRequest_ReadHeldMail)(nil),
+		(*AgentRequest_CompareWordpressCopy)(nil),
 	}
 	file_innkeeper_agent_v1_agent_proto_msgTypes[41].OneofWrappers = []any{
 		(*AgentResponse_Error)(nil),
@@ -29577,14 +30078,16 @@ func file_innkeeper_agent_v1_agent_proto_init() {
 		(*AgentResponse_ReadUnpack)(nil),
 		(*AgentResponse_FindDatabaseUses)(nil),
 		(*AgentResponse_ReadHeldMail)(nil),
+		(*AgentResponse_CompareWordpressCopy)(nil),
 	}
 	file_innkeeper_agent_v1_agent_proto_msgTypes[70].OneofWrappers = []any{}
 	file_innkeeper_agent_v1_agent_proto_msgTypes[87].OneofWrappers = []any{
 		(*StartWordPressJobRequest_Update)(nil),
 		(*StartWordPressJobRequest_Undo)(nil),
 		(*StartWordPressJobRequest_Move)(nil),
+		(*StartWordPressJobRequest_Bring)(nil),
 	}
-	file_innkeeper_agent_v1_agent_proto_msgTypes[97].OneofWrappers = []any{
+	file_innkeeper_agent_v1_agent_proto_msgTypes[102].OneofWrappers = []any{
 		(*FileRequest_List)(nil),
 		(*FileRequest_MakeDirectory)(nil),
 		(*FileRequest_Rename)(nil),
@@ -29595,7 +30098,7 @@ func file_innkeeper_agent_v1_agent_proto_init() {
 		(*FileRequest_Find)(nil),
 		(*FileRequest_Pack)(nil),
 	}
-	file_innkeeper_agent_v1_agent_proto_msgTypes[114].OneofWrappers = []any{
+	file_innkeeper_agent_v1_agent_proto_msgTypes[119].OneofWrappers = []any{
 		(*DesiredObject_Account)(nil),
 		(*DesiredObject_Edge)(nil),
 		(*DesiredObject_Site)(nil),
@@ -29614,36 +30117,36 @@ func file_innkeeper_agent_v1_agent_proto_init() {
 		(*DesiredObject_VirusScanner)(nil),
 		(*DesiredObject_FtpServer)(nil),
 	}
-	file_innkeeper_agent_v1_agent_proto_msgTypes[136].OneofWrappers = []any{
+	file_innkeeper_agent_v1_agent_proto_msgTypes[141].OneofWrappers = []any{
 		(*CheckFilesRequest_Add)(nil),
 		(*CheckFilesRequest_Run)(nil),
 		(*CheckFilesRequest_Read)(nil),
 	}
-	file_innkeeper_agent_v1_agent_proto_msgTypes[176].OneofWrappers = []any{
+	file_innkeeper_agent_v1_agent_proto_msgTypes[181].OneofWrappers = []any{
 		(*AppInstallationSpec_Wordpress)(nil),
 		(*AppInstallationSpec_Laravel)(nil),
 		(*AppInstallationSpec_WordpressCopy)(nil),
 	}
-	file_innkeeper_agent_v1_agent_proto_msgTypes[195].OneofWrappers = []any{
+	file_innkeeper_agent_v1_agent_proto_msgTypes[200].OneofWrappers = []any{
 		(*BackupPlace_Directory)(nil),
 		(*BackupPlace_S3)(nil),
 	}
-	file_innkeeper_agent_v1_agent_proto_msgTypes[198].OneofWrappers = []any{}
-	file_innkeeper_agent_v1_agent_proto_msgTypes[216].OneofWrappers = []any{
+	file_innkeeper_agent_v1_agent_proto_msgTypes[203].OneofWrappers = []any{}
+	file_innkeeper_agent_v1_agent_proto_msgTypes[221].OneofWrappers = []any{
 		(*RestoreItem_File)(nil),
 		(*RestoreItem_Database)(nil),
 		(*RestoreItem_ContainerApp)(nil),
 		(*RestoreItem_Mailbox)(nil),
 	}
-	file_innkeeper_agent_v1_agent_proto_msgTypes[225].OneofWrappers = []any{
+	file_innkeeper_agent_v1_agent_proto_msgTypes[230].OneofWrappers = []any{
 		(*DownloadBackupRequest_Path)(nil),
 		(*DownloadBackupRequest_Database)(nil),
 		(*DownloadBackupRequest_Mailbox)(nil),
 		(*DownloadBackupRequest_All)(nil),
 	}
-	file_innkeeper_agent_v1_agent_proto_msgTypes[229].OneofWrappers = []any{}
-	file_innkeeper_agent_v1_agent_proto_msgTypes[237].OneofWrappers = []any{}
-	file_innkeeper_agent_v1_agent_proto_msgTypes[314].OneofWrappers = []any{
+	file_innkeeper_agent_v1_agent_proto_msgTypes[234].OneofWrappers = []any{}
+	file_innkeeper_agent_v1_agent_proto_msgTypes[242].OneofWrappers = []any{}
+	file_innkeeper_agent_v1_agent_proto_msgTypes[319].OneofWrappers = []any{
 		(*StartOldTaskRequest_ReadZones)(nil),
 		(*StartOldTaskRequest_ChangeZones)(nil),
 		(*StartOldTaskRequest_Pause)(nil),
@@ -29656,7 +30159,7 @@ func file_innkeeper_agent_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_agent_v1_agent_proto_rawDesc), len(file_innkeeper_agent_v1_agent_proto_rawDesc)),
 			NumEnums:      18,
-			NumMessages:   333,
+			NumMessages:   338,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

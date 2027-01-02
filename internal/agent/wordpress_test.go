@@ -469,6 +469,7 @@ func TestWordPressPutBack(t *testing.T) {
 		message string
 		runs    int
 		closed  bool
+		bring   bool
 	}{
 		{
 			what: "it breaks the site", pages: []homePage{works, broken}, state: agentv1.WordPressJob_STATE_PUT_BACK,
@@ -496,6 +497,14 @@ func TestWordPressPutBack(t *testing.T) {
 		{
 			what: "half of it fails, and breaks the site", pages: []homePage{works, broken}, ends: []agentv1.ProcessRun_State{failed, ok},
 			state: agentv1.WordPressJob_STATE_PUT_BACK, message: "The site answered 500 Internal Server Error. Not everything could be updated.", runs: 2,
+		},
+		{
+			what: "half of it came from a copy, and the site works", pages: []homePage{works}, ends: []agentv1.ProcessRun_State{failed, ok}, bring: true,
+			state: agentv1.WordPressJob_STATE_PUT_BACK, message: "Not everything could be updated.", runs: 2,
+		},
+		{
+			what: "nothing came from a copy", pages: []homePage{works}, ends: []agentv1.ProcessRun_State{failed}, bring: true, oldCopy: true,
+			state: agentv1.WordPressJob_STATE_FAILED, message: "Not everything could be updated.", runs: 1,
 		},
 		{
 			what: "it breaks before there is a copy", pages: []homePage{works, broken}, ends: []agentv1.ProcessRun_State{failed}, oldCopy: true,
@@ -536,7 +545,15 @@ func TestWordPressPutBack(t *testing.T) {
 			if !tt.whole {
 				h.saysErr = exitError(1)
 			}
-			j := h.begin(t, updateAll()).GetJob()
+			if e := h.ask(t, updateAll()).GetError(); e != nil {
+				t.Fatal(e)
+			}
+			if tt.bring {
+				h.mu.Lock()
+				h.job("alice-blog").Kind = jobBring
+				h.mu.Unlock()
+			}
+			j := h.goOn(t).GetJob()
 			if j.GetState() != tt.state || j.GetMessage() != tt.message {
 				t.Errorf("%v: %q", j.GetState(), j.GetMessage())
 			}

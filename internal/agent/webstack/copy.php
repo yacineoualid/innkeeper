@@ -20,34 +20,11 @@ if (defined('ABSPATH') && !class_exists('Innkeeper_Copy', false) && is_file(dirn
         private const MAILS = 200;
         private const TEXT = 65536;
 
-        /**
-         * The ways to pay that can be told not to take money: what the shop calls them,
-         * by what their names begin with, and which settings say so. Each was read in
-         * the plugin's own code.
-         */
-        private const TEST = [
-            ['Stripe', '/^stripe(_|$)/', ['woocommerce_stripe_settings' => ['testmode', 'yes'], 'woocommerce_stripe_api_settings' => ['mode', 'test']]],
-            ['PayPal', '/^(ppcp-|paypal$)/', [
-                'woocommerce-ppcp-data-common' => ['sandbox_merchant', true], 'woocommerce-ppcp-settings' => ['sandbox_on', true],
-                'woocommerce_paypal_settings' => ['testmode', 'yes'],
-            ]],
-            ['Mollie', '/^mollie_wc_gateway_/', ['mollie-payments-for-woocommerce_test_mode_enabled' => 'yes']],
-            ['WooPayments', '/^woocommerce_payments/', ['woocommerce_woocommerce_payments_settings' => ['test_mode', 'yes']]],
-            ['Klarna', '/^(klarna_payments|kco$)/', ['woocommerce_klarna_payments_settings' => ['testmode', 'yes'], 'woocommerce_kco_settings' => ['testmode', 'yes']]],
-            ['Amazon Pay', '/^amazon_payments_advanced/', ['woocommerce_amazon_payments_advanced_settings' => ['sandbox', 'yes']]],
-            ['Braintree', '/^braintree_(credit_card|paypal)$/', [
-                'woocommerce_braintree_credit_card_settings' => ['environment', 'sandbox'], 'woocommerce_braintree_paypal_settings' => ['environment', 'sandbox'],
-            ]],
-            ['Square', '/^square_/', []], // by the constant below
-            ['Payfast', '/^payfast$/', ['woocommerce_payfast_settings' => ['testmode', 'yes']]],
-            ['Paystack', '/^paystack/', ['woocommerce_paystack_settings' => ['testmode', 'yes']]],
-            ['PayPlug', '/^(payplug|oney_)/', ['woocommerce_payplug_settings' => ['mode', 0]]],
-            ['MultiSafepay', '/^multisafepay_/', ['multisafepay_testmode' => '1']],
-        ];
-
         /** Those that take no money by themselves. */
         private const HARMLESS = ['bacs', 'cheque', 'cod'];
 
+        /** The ways to pay that can be told not to take money (payments.php). */
+        private static array $test = [];
         /** What the agent wrote down about the copy. */
         private static array $about = [];
         private static string $folder = '';
@@ -57,6 +34,7 @@ if (defined('ABSPATH') && !class_exists('Innkeeper_Copy', false) && is_file(dirn
         public static function start(): void
         {
             self::$folder = dirname(ABSPATH) . '/.innkeeper-copy';
+            self::$test = require __DIR__ . '/payments.php';
             self::$about = (array) json_decode((string) file_get_contents(self::$folder . '/about.json'), true);
             // For programs that the copy starts, such as the one that sends mail.
             putenv('INNKEEPER_COPY=' . self::$folder);
@@ -100,7 +78,7 @@ if (defined('ABSPATH') && !class_exists('Innkeeper_Copy', false) && is_file(dirn
                 }
             }
             add_filter('give_is_test_mode', '__return_true', PHP_INT_MAX);
-            foreach (self::TEST as [, , $options]) {
+            foreach (self::$test as [, , $options]) {
                 foreach ($options as $option => $value) {
                     if (is_string($value)) {
                         add_filter("pre_option_$option", static function () use ($value): string { return $value; }, PHP_INT_MAX);
@@ -152,7 +130,7 @@ if (defined('ABSPATH') && !class_exists('Innkeeper_Copy', false) && is_file(dirn
 
         private static function known(string $id): string
         {
-            foreach (self::TEST as [$name, $pattern]) {
+            foreach (self::$test as [$name, $pattern]) {
                 if (preg_match($pattern, $id)) {
                     return $name;
                 }

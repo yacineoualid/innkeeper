@@ -19387,11 +19387,13 @@
    },
    "WordPressJobKind": {
     "type": "string",
+    "description": "- WORD_PRESS_JOB_KIND_BRING: Something came from a copy.",
     "enum": [
      "WORD_PRESS_JOB_KIND_UNSPECIFIED",
      "WORD_PRESS_JOB_KIND_UPDATE",
      "WORD_PRESS_JOB_KIND_UNDO",
-     "WORD_PRESS_JOB_KIND_MOVE"
+     "WORD_PRESS_JOB_KIND_MOVE",
+     "WORD_PRESS_JOB_KIND_BRING"
     ]
    },
    "WordPressJobState": {

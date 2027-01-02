@@ -55,7 +55,10 @@ export function updateRequest(chosen: Update[]) {
 
 export const jobRuns = (job?: WordPressJob) => job?.state === WordPressJobState.RUNNING;
 
-const jobNames: Record<WordPressJobKind, { running: string; name: string; done: string }> = {
+const jobNames: Record<
+  WordPressJobKind,
+  { running: string; name: string; done: string; back?: string; failed?: string }
+> = {
   [WordPressJobKind.UNSPECIFIED]: {
     running: "Changing WordPress",
     name: "change",
@@ -76,6 +79,13 @@ const jobNames: Record<WordPressJobKind, { running: string; name: string; done: 
     name: "move",
     done: "WordPress lives at the site's address now.",
   },
+  [WordPressJobKind.BRING]: {
+    running: "Bringing the changes from the copy",
+    name: "change",
+    done: "What was changed in the copy is here now, and the site works.",
+    back: "The changes from the copy did not fit, so the site is back as it was",
+    failed: "Nothing came from the copy",
+  },
 };
 
 /** What a change to WordPress does or did, in words. */
@@ -84,7 +94,8 @@ export function describeJob(job: WordPressJob): {
   title: string;
   text: string;
 } {
-  const { running, name, done } = jobNames[job.kind] ?? jobNames[WordPressJobKind.UNSPECIFIED];
+  const { running, name, done, back, failed } =
+    jobNames[job.kind] ?? jobNames[WordPressJobKind.UNSPECIFIED];
   switch (job.state) {
     case WordPressJobState.RUNNING:
       return { tone: "info", title: running, text: "This can take a few minutes." };
@@ -96,13 +107,13 @@ export function describeJob(job: WordPressJob): {
     case WordPressJobState.PUT_BACK:
       return {
         tone: "warning",
-        title: `The ${name} broke the site, so it is back as it was`,
+        title: back ?? `The ${name} broke the site, so it is back as it was`,
         text: job.message,
       };
     default:
       return {
         tone: "danger",
-        title: `The ${name} failed`,
+        title: failed ?? `The ${name} failed`,
         text: job.message || "The server gave no details.",
       };
   }

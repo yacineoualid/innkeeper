@@ -73,6 +73,7 @@ copy_links() {
 	while IFS= read -r -d '' link; do
 		[[ -e ./$link || -L ./$link ]] || continue # it was left out
 		rm -rf -- "./$link"
+		printf '%s\n' "$link" >>"$facts/ours"
 		real=$(readlink -f -- "$from/$link") || continue
 		if [[ $real == "$from"/* ]]; then
 			ln -s -- "$to${real#"$from"}" "./$link"
@@ -82,12 +83,6 @@ copy_links() {
 	done < <(cd -- "$from" && find . -type l -printf '%P\0')
 }
 
-# what_is FOLDER: its files, for comparing later: size, time and name. The names
-# may have anything in them but a zero.
-what_is() {
-	(cd -- "$1" && find . -type f -printf '%s\t%Ts\t%P\0')
-}
-
 main() {
 	local from to prefix database files free left tables host new triggers old_hosts why
 	from=$(readlink -f -- "$WP_FROM")
@@ -95,6 +90,7 @@ main() {
 	new=${WP_URL#https://}
 	trap clean EXIT
 	find . -mindepth 1 -delete
+	rm -f -- "$facts/ours"
 	(umask 077 && mkdir -p "$facts" && printf '[client]\nuser="%s"\npassword="%s"\nhost="%s"\nsocket="%s"\n' \
 		"$DB_USER" "$DB_PASSWORD" localhost "${DB_SOCKET:-/run/mysqld/mysqld.sock}" >/tmp/copy.cnf)
 	date +%s >"$facts/made.new"
@@ -143,7 +139,7 @@ main() {
 	((triggers == 0)) || echo "The live site's database has triggers, which the copy does not get: $triggers."
 
 	echo "Giving the copy its own settings."
-	IK_HOST_FROM=$host IK_HOST_TO=$new IK_FOLDER_FROM=$from IK_FOLDER_TO=$to php "$WP_CLI" --path="$root" --no-color --skip-wordpress \
+	IK_FACTS=$facts IK_HOST_FROM=$host IK_HOST_TO=$new IK_FOLDER_FROM=$from IK_FOLDER_TO=$to php "$WP_CLI" --path="$root" --no-color --skip-wordpress \
 		eval-file "$share/copy-settings.php"
 	mkdir -p wp-content/mu-plugins
 	cp -- "$share/copy-plugin.php" wp-content/mu-plugins/innkeeper-copy.php
@@ -152,6 +148,8 @@ main() {
 	[[ $(bare eval 'echo class_exists( "Innkeeper_Copy", false ) ? "held" : "";') == held ]] ||
 		fail "The copy would send mail and run jobs, as the live site does: its must-use plugins are not where they usually are."
 
+	# What each row is, so that one can tell later what was changed in the copy.
+	IK_DO=before IK_FACTS=$facts bare eval-file "$share/copy-changes.php"
 	echo "Changing the address from $host to $new."
 	old_hosts=$host
 	case $host in
@@ -159,6 +157,7 @@ main() {
 	*) old_hosts+=" www.$host" ;;
 	esac
 	IK_HOST_FROM=$old_hosts IK_HOST_TO=$new IK_FOLDER_FROM=$from IK_FOLDER_TO=$to bare eval-file "$share/address.php"
+	IK_DO=after IK_FACTS=$facts bare eval-file "$share/copy-changes.php"
 	[[ $(host_at "$root") == "$new" ]] || fail "The copy still says that it lives at $(host_at "$root")."
 	if at "$root" eval 'true;' >/dev/null 2>&1; then
 		at "$root" rewrite flush --quiet || true

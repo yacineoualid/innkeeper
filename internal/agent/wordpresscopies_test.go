@@ -3,6 +3,7 @@
 package agent
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,6 +15,8 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
+	"github.com/yacineoualid/innkeeper/internal/cage"
+	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/installation"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 )
@@ -205,6 +208,80 @@ func TestCopySite(t *testing.T) {
 	here.GetSite().DocumentRoot = "/home/alice/sites/shop-copy/public/sub"
 	if err := s.removeCopyFiles(here.GetSite()); err != nil || !there(in("shop-copy/public/x")) {
 		t.Errorf("another folder: %v", err)
+	}
+}
+
+// TestBringFromCopy compares a copy with its site, and brings something from it.
+func TestBringFromCopy(t *testing.T) {
+	h := newWordPressTest(t)
+	h.spec.Name = "shop"
+	h.spec.DocumentRoot = "/home/alice/sites/shop/public"
+	_, here, _ := copyObjects()
+	h.useDesired(func(kind string) []*agentv1.DesiredObject {
+		switch kind {
+		case site.Kind:
+			return []*agentv1.DesiredObject{{Kind: kind, Id: "s1", Spec: &agentv1.DesiredObject_Site{Site: h.spec}}, here}
+		case account.Kind:
+			return []*agentv1.DesiredObject{{Kind: kind, Id: "a1", Spec: &agentv1.DesiredObject_Account{Account: &agentv1.AccountSpec{Name: "alice", Uid: 100000}}}}
+		}
+		return nil
+	})
+	for _, name := range []string{"shop", "shop-copy"} {
+		for _, f := range []string{"wp-load.php", "wp-includes/version.php"} {
+			h.write(t, filepath.Join(h.root, "home/alice/sites", name, "public", f), "<?php")
+		}
+	}
+	compare := func(name string) *agentv1.AgentResponse {
+		t.Helper()
+		r, ok := h.answer(bg, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_CompareWordpressCopy{CompareWordpressCopy: &agentv1.CompareWordPressCopyRequest{Account: "alice", Site: name}}})
+		if !ok {
+			t.Fatal("no answer")
+		}
+		return r
+	}
+	refused := func(what string, r *agentv1.AgentResponse, words string) {
+		t.Helper()
+		if !strings.Contains(r.GetError().GetMessage(), words) {
+			t.Errorf("%s: %v", what, r)
+		}
+	}
+	refused("the live site", compare("shop"), "is no copy")
+	refused("one that is being made", compare("shop-copy"), "not there yet")
+	here.GetSite().Copy.MadeAt = timestamppb.New(time.Unix(1798900000, 0))
+	var asked cage.Service
+	says := `{"units":[{"id":"plugin:acme","kind":"plugin","title":"Acme\u202e","state":"changed","from":"1","to":"2","count":3,"active":"on","names":["a\nb"]},
+		{"id":"post:42","kind":"post","type":"page","title":"Home","state":"changed","live_changed":true},{"id":"../x","kind":"files"}],"more":2,"skipped":["acme"],"since":{"orders":3,"comments":12}}`
+	h.run = func(_ context.Context, _ uint32, s cage.Service) ([]byte, error) {
+		asked = s
+		return []byte("noise\n" + s.Env["WP_MARK"] + "\n" + says), nil
+	}
+	got := compare("shop-copy").GetCompareWordpressCopy()
+	if asked.Folder != "/home/alice/sites/shop/public" || asked.Env["WP_COPY"] != "/home/alice/sites/shop-copy/public" || !strings.HasPrefix(asked.Command, wordPressCommon) {
+		t.Errorf("it runs in %s, with %v", asked.Folder, asked.Env)
+	}
+	if got.GetSince().GetOrders() != 3 || got.GetSince().GetComments() != 12 || got.GetMore() != 3 || len(got.GetChanges()) != 2 || got.GetChanges()[0].GetTitle() != "Acme" ||
+		got.GetChanges()[0].GetNames()[0] != "a b" || got.GetChanges()[0].GetActive() != "on" || !got.GetChanges()[1].GetLiveChanged() {
+		t.Errorf("%v", got)
+	}
+	says = `{"error":"The copy is not finished."}`
+	if got := compare("shop-copy").GetCompareWordpressCopy(); got.GetError() != "The copy is not finished." || got.GetSince() != nil {
+		t.Errorf("%v", got)
+	}
+	says = "Fatal error"
+	if got := compare("shop-copy").GetCompareWordpressCopy(); !strings.Contains(got.GetError(), "could not be compared") {
+		t.Errorf("%v", got)
+	}
+
+	start := func(b *agentv1.WordPressBring) *agentv1.AgentResponse {
+		return h.startJob(bg, h.spec, &agentv1.StartWordPressJobRequest{Account: "alice", Site: "shop", Job: &agentv1.StartWordPressJobRequest_Bring{Bring: b}})
+	}
+	refused("no copy", start(&agentv1.WordPressBring{Copy: "other", Changes: []string{"look"}}), "no such copy")
+	refused("the live site itself", start(&agentv1.WordPressBring{Copy: "shop", Changes: []string{"look"}}), "is no copy")
+	refused("nothing", start(&agentv1.WordPressBring{Copy: "shop-copy"}), "nothing to bring")
+	refused("another name", start(&agentv1.WordPressBring{Copy: "shop-copy", Changes: []string{"plugin:a\nsettings"}}), "cannot be used")
+	env, bad := h.checkBring(h.spec, &agentv1.WordPressBring{Copy: "shop-copy", Changes: []string{"look", "post:42", "files:a folder"}, Over: []string{"post:42"}})
+	if bad != "" || env["WP_UNITS"] != "look\npost:42\nfiles:a folder" || env["WP_OVER"] != "post:42" || env["WP_COPY"] != "/home/alice/sites/shop-copy/public" {
+		t.Errorf("%v, %s", env, bad)
 	}
 }
 

@@ -7,8 +7,8 @@
 //
 //	cd <the copy>; wp --skip-wordpress eval-file copy-settings.php
 //
-// The environment has DB_NAME, DB_USER, DB_PASSWORD, WP_SITE and, as address.php
-// has them, IK_HOST_FROM, IK_HOST_TO, IK_FOLDER_FROM and IK_FOLDER_TO.
+// The environment has DB_NAME, DB_USER, DB_PASSWORD, WP_SITE, IK_FACTS (the
+// folder with the notes on the copy) and, as address.php has them, IK_HOST_FROM, IK_HOST_TO, IK_FOLDER_FROM and IK_FOLDER_TO.
 
 require_once __DIR__ . '/address.php';
 
@@ -24,9 +24,14 @@ require_once __DIR__ . '/address.php';
         }
         $old = (string) file_get_contents($file);
         $new = innkeeper_change_text($old, $changes);
-        if ($new !== $old && file_put_contents($file, $new) !== strlen($new)) {
+        if ($new === $old) {
+            continue;
+        }
+        if (file_put_contents($file, $new) !== strlen($new)) {
             WP_CLI::error("$file cannot be written.");
         }
+        // It was not somebody who changed it, when the copy is compared later.
+        file_put_contents($env('IK_FACTS') . '/ours', "$file\n", FILE_APPEND);
     }
 
     $config = new WPConfigTransformer('wp-config.php');

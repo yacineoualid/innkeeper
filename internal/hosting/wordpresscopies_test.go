@@ -172,6 +172,41 @@ func TestCopyWordPress(t *testing.T) {
 	_, err = wp.ReadHeldMail(h.owner, &hostingv1.ReadHeldMailRequest{SiteId: c.GetId()})
 	says("no mail", err, connect.CodeInvalidArgument, "which mail")
 
+	// The way back.
+	_, err = wp.CompareWordPressCopy(h.owner, &hostingv1.CompareWordPressCopyRequest{SiteId: shop.GetId()})
+	says("comparing the live site", err, connect.CodeFailedPrecondition, "is no copy")
+	answer := &agentv1.CompareWordPressCopyResponse{
+		Since: &agentv1.WordPressSince{Orders: 3, Comments: 12}, More: 1, Skipped: []string{"acme"},
+		Changes: []*agentv1.WordPressChange{
+			{Id: "plugin:acme", Kind: "plugin", Title: "Acme", State: "changed", From: "1.0", To: "1.1", Count: 4, Active: "on", Names: []string{"a.php"}},
+			{Id: "post:42", Kind: "post", Type: "page", Title: "Home", State: "changed", LiveChanged: true},
+		},
+	}
+	h.svc.ask = func(_ context.Context, n uuid.UUID, req *agentv1.AgentRequest, _ time.Duration) (*agentv1.AgentResponse, error) {
+		if r := req.GetCompareWordpressCopy(); n != node || r.GetAccount() != "alice" || r.GetSite() != "shop-copy" {
+			t.Errorf("asked %v", req)
+		}
+		return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_CompareWordpressCopy{CompareWordpressCopy: answer}}, nil
+	}
+	cmp, err := wp.CompareWordPressCopy(h.owner, &hostingv1.CompareWordPressCopyRequest{SiteId: c.GetId()})
+	if err != nil || cmp.GetSince().GetOrders() != 3 || cmp.GetSince().GetComments() != 12 || cmp.GetMore() != 1 || len(cmp.GetSkipped()) != 1 || len(cmp.GetChanges()) != 2 {
+		t.Fatalf("%v, %v", cmp, err)
+	}
+	if p := cmp.GetChanges()[0]; p.GetKind() != hostingv1.WordPressChangeKind_WORD_PRESS_CHANGE_KIND_PLUGIN || p.GetState() != hostingv1.WordPressChangeState_WORD_PRESS_CHANGE_STATE_CHANGED ||
+		p.GetFromVersion() != "1.0" || p.GetToVersion() != "1.1" || !p.GetTurnedOn() || p.GetTurnedOff() || p.GetLiveChanged() {
+		t.Errorf("%v", p)
+	}
+	if p := cmp.GetChanges()[1]; p.GetKind() != hostingv1.WordPressChangeKind_WORD_PRESS_CHANGE_KIND_POST || p.GetType() != "page" || !p.GetLiveChanged() {
+		t.Errorf("%v", p)
+	}
+	answer = &agentv1.CompareWordPressCopyResponse{Error: "It is broken."}
+	_, err = wp.CompareWordPressCopy(h.owner, &hostingv1.CompareWordPressCopyRequest{SiteId: c.GetId()})
+	says("what cannot be compared", err, connect.CodeFailedPrecondition, "It is broken.")
+	_, err = wp.BringWordPressCopy(h.owner, &hostingv1.BringWordPressCopyRequest{SiteId: c.GetId()})
+	says("bringing nothing", err, connect.CodeInvalidArgument, "choose what to bring")
+	_, err = wp.BringWordPressCopy(h.owner, &hostingv1.BringWordPressCopyRequest{SiteId: c.GetId(), ChangeIds: []string{"look"}})
+	says("without a server", err, connect.CodeFailedPrecondition, "not connected")
+
 	// The live site goes: the copy says so, and stays a copy.
 	if _, err := sites.RemoveSite(h.owner, &hostingv1.RemoveSiteRequest{Id: shop.GetId()}); err != nil {
 		t.Fatal(err)
@@ -179,6 +214,9 @@ func TestCopyWordPress(t *testing.T) {
 	if now, err = sites.one(h.owner, uuid.MustParse(alice.GetId()), uuid.MustParse(c.GetId())); err != nil || now.GetCopy().GetOfSiteId() != "" || now.GetCopy().GetOfSiteName() != "shop" {
 		t.Errorf("the copy of what is gone: %v, %v", now, err)
 	}
+
+	_, err = wp.BringWordPressCopy(h.owner, &hostingv1.BringWordPressCopyRequest{SiteId: c.GetId(), ChangeIds: []string{"look"}})
+	says("bringing it to what is gone", err, connect.CodeFailedPrecondition, "is gone")
 
 	// Removing it takes its database along, and it is not put back.
 	if _, err := sites.RemoveSite(h.owner, &hostingv1.RemoveSiteRequest{Id: c.GetId()}); err != nil {

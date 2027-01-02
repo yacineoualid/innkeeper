@@ -14,7 +14,7 @@ The [plan of P6](../p6-plan.md#1-a-copy-of-a-wordpress-site-m) asks for a copy b
 
 And the way back is where things get lost. A shop goes on selling while somebody works on its copy. Whoever then puts the copy's database in the place of the live one deletes the orders of three days.
 
-Tried on 2027-01-02 with a shop with WordPress 7.2, WooCommerce 11.4 and four payment plugins: 364 MiB of files, and 94 MiB of database with 20,000 posts and 30,000 orders. The copy took 20 seconds.
+Tried on 2027-01-02 with a shop with WordPress 7.2, WooCommerce 11.4 and four payment plugins: 364 MiB of files, and 94 MiB of database with 20,000 posts and 30,000 orders. The copy took 30 seconds, and to say what was changed in it took 3.
 
 ## Decision
 
@@ -42,29 +42,37 @@ What we cannot hold back: a plugin that speaks with another service by itself, s
 
 ### The way back
 
-11. **What was changed in the copy goes to the live site, and nothing else.** The server notes what each file was when the copy was made. So it can tell what somebody changed in the copy, and what has changed on the live site since. Files go by what belongs together: a plugin, a theme, WordPress itself, or else the single file. The settings in `wp-config.php` and `.htaccess` never go along. Pictures are added, and none is taken away.
-12. **The database goes by what people know**: pages and posts; comments; orders; people; settings; and what other plugins keep, table by table. Nothing of it is chosen from the start, as a new theme or plugin needs only files (question 2). The address, the switch for search engines, the jobs and the modes of payment stay those of the live site, also if *Settings* are chosen.
-13. **First it says what the live site has got since**: *3 orders, 12 comments, 1 page*. Whoever chooses something that would delete them has to say so, with that number (question 3). If another order comes in between the question and the deed, nothing happens, and it asks again.
-14. **The live site is kept before**, as with an update, for seven days and with the same way back. If its home page works no longer afterwards, the old state comes back by itself. While the tables are exchanged, which takes seconds, WordPress says that it is back in a moment.
-15. **Removing a copy removes all that was made for it**: the site, its files, its database and its user. The dialog says so. Other sites leave their files and database behind, as people have put things there; a copy can be made again.
+11. **What was changed in the copy goes to the live site, and nothing else.** The plan had whole tables in mind, with a warning about what would be lost. Tried with a shop, that is worse than it sounds: orders take their numbers from the table of the pages. After an exchange of that table, the next order gets a number that is taken, and the checkout fails. So it goes by files and by rows.
+    - When the copy is made, the server notes what each file and each row was, in the copy's own folder. So it can tell what somebody changed in the copy, and what has changed on the live site since.
+    - What is made in the copy gets **numbers of its own**, from a thousand above the last one. The live site goes on below that. So a new page of the copy and a new order of the live site never have the same number. If a shop should get that far in the meantime, the server sees it, and nothing is brought.
+12. **It is named as people know it**: WordPress itself, a plugin, a theme, each page, post and product, the pictures, and *how the site looks*, which is the theme's settings, menus, templates and the site's name. Besides, there are other settings, other files, and what plugins keep in tables of their own. A plugin or theme goes as a whole. If it was turned on in the copy, it is turned on.
+13. **What the live site has got stays.** Orders, comments and people of the copy are trials, and never go along. Those of the live site are not touched, nor the stock of what it sells. The panel says what there is: *3 orders and 12 comments since*. The address, `wp-config.php`, `.htaccess`, the switch for search engines, the jobs and the mode of each payment plugin stay those of the live site.
+14. **What was changed on both sides is said**, and only goes along if somebody ticks it. If the live site changes something between the look and the deed, nothing happens at all, and the panel asks for another look.
+15. **The live site is kept before**, as with an update, for seven days and with the same way back. If its home page works no longer afterwards, or if anything fails on the way, the old state comes back by itself. WordPress tells visitors for some seconds that it is back in a moment.
+16. **Removing a copy removes all that was made for it**: the site, its files, its database and its user. The dialog says so. Other sites leave their files and database behind, as people have put things there; a copy can be made again.
 
 ## Questions for the owner (decided as recommended, 2027-01-02)
 
 1. **Payment plugins that we do not know.** (a) They are not offered in the copy, and the panel names them. Whoever has put one in its own test mode can let it in with a line in the copy's `wp-config.php`. (b) They stay as they are, and the panel warns, as the plan says. — **(a)**. A warning is read by the one who made the copy, and not by the colleague who tries the checkout. And a refund of a copied order would be a real one.
-2. **What is chosen from the start on the way back?** (a) The files that were changed, and nothing of the database. (b) All. — **(a)**. It is what most come for, and it deletes nothing of anybody.
-3. **Orders and comments that came since.** (a) They can be overwritten, but only by somebody who ticks it beside their number. (b) Never. (c) We bring both together. — **(a)**. With (b), a site that had one spam comment since could not take its new pages. (c) is what several have tried to sell. Two databases that both went on have given the same number to different things, and nobody can put that right without knowing each plugin.
+2. **Row by row, and not by tables** (decision 11). (a) As here. (b) Chosen tables or all, with a warning, as the plan says. — **(a)**. With (b), the warning would say that the last three days of a shop are lost, and would be right.
+3. **What is chosen from the start on the way back?** (a) What somebody works on: WordPress, plugins, themes, pages, pictures and the look. Not chosen are other settings, other files and plugins' tables, where much changes by itself, and what was changed on both sides. (b) Nothing. (c) All. — **(a)**. It is what one expects of *bring it to the live site*, and the list is there to read.
 
 ## Consequences
 
 - The site's page, the API and the desired state of a server know of copies. The agent keeps the plugin and the mark in place, as it does with the plugin of the page cache.
 - Slice 2 of P6, updates that are tried first, makes such a copy by itself and takes it away afterwards.
 - A payment plugin can change what decides its test mode. We asked Stripe, PayPal, Mollie and WooPayments in a copy which mode they are in, and have to do so again now and then.
+- The notes on a copy take room, too: 11 MB for the shop above. They belong to the copy, and go with it.
+- **Order numbers of a shop jump once** by a thousand or more when a page that is new in the copy comes to the live site, as the shop counts on from there. The guide says so.
+- Plugins do not hear of a page that came by rows. What the big ones keep of it, we have them make anew: WooCommerce its prices, Yoast SEO its notes, Elementor its styles. Others do so when somebody saves the page.
 - A copy is as large as the site. A plan that is more than half full has no room for one, and says so before.
 
 ## Alternatives considered
 
 - **Changing the copy's settings in its database**, as most tools do: the switch for search engines, the test mode, the list of active plugins. It is simpler, and it is how the live site gets them on the way back.
 - **A copy that shares the live site's files** and has only its own database. It would take no room, and the first deleted picture would be gone from both.
-- **Replacing all of the live site with the copy**, and the other way round. It is the fastest, and loses what happened in between.
+- **Replacing tables, or all of the live site, with the copy's.** It is the fastest, and loses what happened in between. See decision 11.
+- **Writing down each change in the copy while it happens**, to do the same again on the live site. Two firms sell this. It needs a program between WordPress and its database, and fails as soon as the live site is not what it was.
+- **Saving each page on the live site by WordPress's own way**, so that all plugins hear of it. Some of them then tell the world of it: a newsletter goes out, a post appears elsewhere.
 - **Holding back all requests to the outside** from the copy. Nobody could install a plugin there, which is what it is for. And what gets through is what we would have to list.
 - **Keeping the live site's `.htaccess`.** Nearly each site has a rule in it that leads to its own address.

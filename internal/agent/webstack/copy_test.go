@@ -167,8 +167,10 @@ func TestCopyHook(t *testing.T) {
 	php := phpOf(t)
 	site := t.TempDir()
 	hook := filepath.Join(t.TempDir(), "copy.php")
-	if err := os.WriteFile(hook, copyHook, 0o600); err != nil {
-		t.Fatal(err)
+	for name, body := range map[string][]byte{hook: copyHook, filepath.Join(filepath.Dir(hook), "payments.php"): copyPayments} {
+		if err := os.WriteFile(name, body, 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	options := `{"blog_public":"1","woocommerce_stripe_settings":{"testmode":"no","enabled":"yes"},"mollie-payments-for-woocommerce_test_mode_enabled":"no",
 		"woocommerce-ppcp-data-common":{"sandbox_merchant":false},"multisafepay_testmode":"0","woocommerce_payplug_settings":{"mode":1},"date_format":"j F Y"}`
@@ -269,5 +271,103 @@ func TestCopyHook(t *testing.T) {
 func TestCopyPlugin(t *testing.T) {
 	if !strings.Contains(CopyPlugin, "require '"+WordPressFolder+"/copy.php'") || wordPressFiles()["copy.php"] == nil || PageCacheHook != WordPressFolder+"/page-cache.php" {
 		t.Error("the plugin looks elsewhere")
+	}
+}
+
+// TestCopyChangesSort looks at what belongs together, and at what is left out. The
+// comparing itself needs two databases: the server checks do it.
+func TestCopyChangesSort(t *testing.T) {
+	php := phpOf(t)
+	dir := t.TempDir()
+	for name, body := range wordPressFiles() {
+		if err := os.WriteFile(filepath.Join(dir, name), body, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const program = `<?php
+require $argv[1] . '/copy-changes.php';
+$class = new ReflectionClass('Innkeeper_Changes');
+$unit = $class->getMethod('unitOfFile');
+if (PHP_VERSION_ID < 80100) { $unit->setAccessible(true); }
+$out = [];
+foreach (json_decode($argv[2], true) as [$what, $name]) {
+    switch ($what) {
+        case 'file': $out[] = preg_match($class->getConstant('NO_FILE'), $name) ? 'left out' : $unit->invoke(null, $name)[0]; break;
+        case 'option': $out[] = preg_match($class->getConstant('NO_OPTION'), $name) ? 'left out' : (preg_match($class->getConstant('LOOK'), $name) ? 'look' : 'settings'); break;
+        case 'table': $out[] = preg_match((new ReflectionClass('Innkeeper_Site_Rows'))->getConstant('NOT'), $name) ? 'left out' : 'compared'; break;
+    }
+}
+echo json_encode($out);
+`
+	cases := [][3]string{
+		{"file", "wp-content/plugins/woocommerce/a/b.php", "plugin:woocommerce"},
+		{"file", "wp-content/plugins/hello.php", "plugin:hello"},
+		{"file", "wp-content/plugins/index.php", "plugin:index"},
+		{"file", "wp-content/themes/acme/style.css", "theme:acme"},
+		{"file", "wp-content/uploads/2027/01/a.jpg", "pictures"},
+		{"file", "wp-content/languages/de_DE.mo", "translations"},
+		{"file", "wp-content/mu-plugins/mine.php", "files:wp-content/mu-plugins"},
+		{"file", "wp-content/fonts/a.woff2", "files:wp-content/fonts"},
+		{"file", "wp-admin/index.php", "core"},
+		{"file", "wp-login.php", "core"},
+		{"file", "readme.html", "core"},
+		{"file", "landing/index.html", "files:landing"},
+		{"file", "robots.txt", "files:robots.txt"},
+		{"file", "wp-config.php", "left out"},
+		{"file", ".htaccess", "left out"},
+		{"file", ".htaccess-live", "left out"},
+		{"file", "wp-content/object-cache.php", "left out"},
+		{"file", "wp-content/cache/a/b.html", "left out"},
+		{"file", "wp-content/mu-plugins/innkeeper-copy.php", "left out"},
+		{"file", "wp-content/uploads/wc-logs/a.txt", "left out"},
+		{"file", "wp-content/plugins/acme/cache/a.php", "plugin:acme"},
+		{"option", "theme_mods_acme", "look"},
+		{"option", "blogname", "look"},
+		{"option", "widget_block", "look"},
+		{"option", "woocommerce_shop_page_id", "look"},
+		{"option", "acme_colour", "settings"},
+		{"option", "woocommerce_currency", "settings"},
+		{"option", "woocommerce_stripe_settings", "settings"},
+		{"option", "siteurl", "left out"},
+		{"option", "blog_public", "left out"},
+		{"option", "active_plugins", "left out"},
+		{"option", "cron", "left out"},
+		{"option", "_transient_x", "left out"},
+		{"option", "_site_transient_update_plugins", "left out"},
+		// A plugin that was updated changes the live site's tables itself, if it believes
+		// that it has not done so yet.
+		{"option", "woocommerce_db_version", "left out"},
+		{"option", "acme_version", "left out"},
+		{"option", "db_version", "left out"},
+		{"option", "acme_license_key", "left out"},
+		{"table", "posts", "compared"},
+		{"table", "term_relationships", "compared"},
+		{"table", "woocommerce_tax_rates", "compared"},
+		{"table", "acme_things", "compared"},
+		{"table", "comments", "left out"},
+		{"table", "users", "left out"},
+		{"table", "wc_orders", "left out"},
+		{"table", "wc_orders_meta", "left out"},
+		{"table", "woocommerce_order_items", "left out"},
+		{"table", "woocommerce_sessions", "left out"},
+		{"table", "actionscheduler_actions", "left out"},
+		{"table", "acme_log", "left out"},
+	}
+	in := make([][2]string, len(cases))
+	for i, c := range cases {
+		in[i] = [2]string{c[0], c[1]}
+	}
+	b, err := json.Marshal(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	if out := runPHP(t, php, dir, program, dir, string(b)); json.Unmarshal([]byte(out), &got) != nil || len(got) != len(cases) {
+		t.Fatal(out)
+	}
+	for i, c := range cases {
+		if got[i] != c[2] {
+			t.Errorf("the %s %s: %s, want %s", c[0], c[1], got[i], c[2])
+		}
 	}
 }

@@ -50,6 +50,12 @@ const (
 	// WordPressServiceReadHeldMailProcedure is the procedure name of the WordPressService's
 	// ReadHeldMail RPC.
 	WordPressServiceReadHeldMailProcedure = "/innkeeper.hosting.v1.WordPressService/ReadHeldMail"
+	// WordPressServiceCompareWordPressCopyProcedure is the procedure name of the WordPressService's
+	// CompareWordPressCopy RPC.
+	WordPressServiceCompareWordPressCopyProcedure = "/innkeeper.hosting.v1.WordPressService/CompareWordPressCopy"
+	// WordPressServiceBringWordPressCopyProcedure is the procedure name of the WordPressService's
+	// BringWordPressCopy RPC.
+	WordPressServiceBringWordPressCopyProcedure = "/innkeeper.hosting.v1.WordPressService/BringWordPressCopy"
 	// WordPressServiceReadWordPressJobProcedure is the procedure name of the WordPressService's
 	// ReadWordPressJob RPC.
 	WordPressServiceReadWordPressJobProcedure = "/innkeeper.hosting.v1.WordPressService/ReadWordPressJob"
@@ -115,6 +121,21 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
+	wordPressServiceCompareWordPressCopySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_hosting_v1_wordpress_proto.Services().ByName("WordPressService").Methods().ByName("CompareWordPressCopy"),
+			Procedure:        WordPressServiceCompareWordPressCopyProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	wordPressServiceBringWordPressCopySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_wordpress_proto.Services().ByName("WordPressService").Methods().ByName("BringWordPressCopy"),
+			Procedure:  WordPressServiceBringWordPressCopyProcedure,
+		}
+	})
 	wordPressServiceReadWordPressJobSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -154,6 +175,14 @@ type WordPressServiceClient interface {
 	ListHeldMails(context.Context, *v1.ListHeldMailsRequest) (*v1.ListHeldMailsResponse, error)
 	// ReadHeldMail returns one of them, with its text.
 	ReadHeldMail(context.Context, *v1.ReadHeldMailRequest) (*v1.ReadHeldMailResponse, error)
+	// CompareWordPressCopy says what was changed in a copy since it was made, and
+	// what the live site has got since (ADR-0087).
+	CompareWordPressCopy(context.Context, *v1.CompareWordPressCopyRequest) (*v1.CompareWordPressCopyResponse, error)
+	// BringWordPressCopy brings some of that to the live site, whose
+	// ReadWordPressJob says how far it is. What the live site has got since stays.
+	// The site is kept before, as for an update, and comes back by itself if it
+	// does not work afterwards.
+	BringWordPressCopy(context.Context, *v1.BringWordPressCopyRequest) (*v1.BringWordPressCopyResponse, error)
 	// ReadWordPressJob returns the last change of a WordPress, such as an update,
 	// and whether there is a copy to put back.
 	ReadWordPressJob(context.Context, *v1.ReadWordPressJobRequest) (*v1.ReadWordPressJobResponse, error)
@@ -195,6 +224,14 @@ type WordPressServiceHandler interface {
 	ListHeldMails(context.Context, *v1.ListHeldMailsRequest) (*v1.ListHeldMailsResponse, error)
 	// ReadHeldMail returns one of them, with its text.
 	ReadHeldMail(context.Context, *v1.ReadHeldMailRequest) (*v1.ReadHeldMailResponse, error)
+	// CompareWordPressCopy says what was changed in a copy since it was made, and
+	// what the live site has got since (ADR-0087).
+	CompareWordPressCopy(context.Context, *v1.CompareWordPressCopyRequest) (*v1.CompareWordPressCopyResponse, error)
+	// BringWordPressCopy brings some of that to the live site, whose
+	// ReadWordPressJob says how far it is. What the live site has got since stays.
+	// The site is kept before, as for an update, and comes back by itself if it
+	// does not work afterwards.
+	BringWordPressCopy(context.Context, *v1.BringWordPressCopyRequest) (*v1.BringWordPressCopyResponse, error)
 	// ReadWordPressJob returns the last change of a WordPress, such as an update,
 	// and whether there is a copy to put back.
 	ReadWordPressJob(context.Context, *v1.ReadWordPressJobRequest) (*v1.ReadWordPressJobResponse, error)
@@ -213,6 +250,8 @@ func RegisterWordPressServiceHandler(server *connect.Server, svc WordPressServic
 		connect.Method{Spec: wordPressServiceCopyWordPressSpec(), Handler: adapter.copyWordPress},
 		connect.Method{Spec: wordPressServiceListHeldMailsSpec(), Handler: adapter.listHeldMails},
 		connect.Method{Spec: wordPressServiceReadHeldMailSpec(), Handler: adapter.readHeldMail},
+		connect.Method{Spec: wordPressServiceCompareWordPressCopySpec(), Handler: adapter.compareWordPressCopy},
+		connect.Method{Spec: wordPressServiceBringWordPressCopySpec(), Handler: adapter.bringWordPressCopy},
 		connect.Method{Spec: wordPressServiceReadWordPressJobSpec(), Handler: adapter.readWordPressJob},
 	)
 }
@@ -250,6 +289,14 @@ func (UnimplementedWordPressServiceHandler) ListHeldMails(context.Context, *v1.L
 
 func (UnimplementedWordPressServiceHandler) ReadHeldMail(context.Context, *v1.ReadHeldMailRequest) (*v1.ReadHeldMailResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.WordPressService.ReadHeldMail is not implemented")
+}
+
+func (UnimplementedWordPressServiceHandler) CompareWordPressCopy(context.Context, *v1.CompareWordPressCopyRequest) (*v1.CompareWordPressCopyResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.WordPressService.CompareWordPressCopy is not implemented")
+}
+
+func (UnimplementedWordPressServiceHandler) BringWordPressCopy(context.Context, *v1.BringWordPressCopyRequest) (*v1.BringWordPressCopyResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.WordPressService.BringWordPressCopy is not implemented")
 }
 
 func (UnimplementedWordPressServiceHandler) ReadWordPressJob(context.Context, *v1.ReadWordPressJobRequest) (*v1.ReadWordPressJobResponse, error) {
@@ -319,6 +366,22 @@ func (c *wordPressServiceClient) ListHeldMails(ctx context.Context, req *v1.List
 func (c *wordPressServiceClient) ReadHeldMail(ctx context.Context, req *v1.ReadHeldMailRequest) (*v1.ReadHeldMailResponse, error) {
 	var res v1.ReadHeldMailResponse
 	if err := c.client.CallUnary(ctx, wordPressServiceReadHeldMailSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *wordPressServiceClient) CompareWordPressCopy(ctx context.Context, req *v1.CompareWordPressCopyRequest) (*v1.CompareWordPressCopyResponse, error) {
+	var res v1.CompareWordPressCopyResponse
+	if err := c.client.CallUnary(ctx, wordPressServiceCompareWordPressCopySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *wordPressServiceClient) BringWordPressCopy(ctx context.Context, req *v1.BringWordPressCopyRequest) (*v1.BringWordPressCopyResponse, error) {
+	var res v1.BringWordPressCopyResponse
+	if err := c.client.CallUnary(ctx, wordPressServiceBringWordPressCopySpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -424,6 +487,30 @@ func (h wordPressServiceHandler) readHeldMail(ctx context.Context, _ connect.Spe
 		return err
 	}
 	res, err := h.svc.ReadHeldMail(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h wordPressServiceHandler) compareWordPressCopy(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CompareWordPressCopyRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CompareWordPressCopy(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h wordPressServiceHandler) bringWordPressCopy(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.BringWordPressCopyRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.BringWordPressCopy(ctx, &req)
 	if err != nil {
 		return err
 	}

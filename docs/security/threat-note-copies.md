@@ -1,6 +1,6 @@
 # Threat note: copies of WordPress sites
 
-**Date**: 2027-01-02. **Covers**: making a copy of a WordPress site, what holds the copy back, the mail that it would have sent, and removing it ([ADR-0087](../adr/0087-a-copy-of-a-wordpress-site.md), decisions 1 to 10 and 15; `internal/agent/wordpress-copy.sh`, `internal/agent/wordpresscopies.go`, `internal/agent/webstack/copy.php`, `address.php` and `copy-settings.php`, `internal/hosting/wordpresscopies.go`, `internal/sendmail/hold.go`). The way back to the live site comes with the next pull request, and its threats with it. What the panel does with a WordPress besides is in the note on [the app catalogue](threat-note-app-catalogue.md#wordpress-in-the-panel), and what a project can do on a server in the one on [isolation](threat-note-isolation.md). It is listed for the external security audit.
+**Date**: 2027-01-02. **Covers**: making a copy of a WordPress site, what holds the copy back, the mail that it would have sent, bringing changes to the live site, and removing the copy ([ADR-0087](../adr/0087-a-copy-of-a-wordpress-site.md); `internal/agent/wordpress-copy.sh`, `wordpress-compare.sh`, `wordpress-change.sh` and `wordpresscopies.go`, `internal/agent/webstack/copy.php`, `copy-changes.php`, `address.php` and `copy-settings.php`, `internal/hosting/wordpresscopies.go`, `internal/sendmail/hold.go`). What the panel does with a WordPress besides is in the note on [the app catalogue](threat-note-app-catalogue.md#wordpress-in-the-panel), and what a project can do on a server in the one on [isolation](threat-note-isolation.md). It is listed for the external security audit.
 
 ## Assets
 
@@ -32,7 +32,25 @@ Who attacks: nobody, mostly. A copy does harm by itself, as it believes that it 
 | Changing the address breaks what plugins keep, or runs code that lies in it | The program changes the texts and the lengths before them, and never makes an object of anything | `TestChangeAddress` |
 | Removing a copy removes something else | Only the folder that was made for it, if it is still in the usual place, and only the database and the user that were made for it | `TestCopySite`, `TestCopyWordPress` |
 
+### The way back
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| An order, a comment or a customer that the live site has got since is lost | What visitors make is in tables that are never compared nor written. In the others, only the rows go that somebody changed in the copy. Counts of sales and stock stay as the live site has them | `TestCopyChangesSort`; the lab (an order, a comment and a person since) |
+| A new page of the copy takes the place of an order with the same number | The copy gives numbers of its own, well above those of the live site. If they meet all the same, the server sees by the row's own marks that it is something else, and brings nothing | The lab (a made-up order with the number of a new page) |
+| Somebody's work on the live site is overwritten | What was changed on both sides is named, and refused unless it is ticked. It is looked at again right before, and what was changed in between stops all of it | The lab; `TestBringFromCopy` |
+| Trials come along: test orders, the test mode of a payment plugin, *keep search engines away* | The first two kinds are never brought, and the third is in no database | `TestCopyChangesSort`; the lab (Stripe stays live) |
+| A plugin believes that its tables are up to date, and breaks the shop | The versions that plugins note of their tables stay those of the live site. So they bring their tables up to date there themselves | `TestCopyChangesSort` |
+| It breaks off in the middle: new files with old pages | The rows come in one transaction. If anything fails, the state from before comes back, whether the home page works or not | `TestWordPressPutBack` |
+| A copy that somebody has broken into takes the intruder to the live site | Both belong to one project, and its code can write into both already. The list names each file, plugin and page that goes | None: see [known gaps](#known-gaps-accepted-for-now) |
+| The names of plugins, files and pages do harm in the panel or in a script | They are cut and cleaned, and shown as text. Whatever is chosen has to look like a name of ours, one per line, and is only compared with what was found. The names of files come and go with a zero between them | `TestBringFromCopy` |
+| The comparing keeps a server busy | It runs as the live site's project, in its limits, for 45 seconds at most, one for each project and four on a server. The databases do the work, and no table has to fit into the memory | `TestBringFromCopy` |
+| Somebody brings changes who may only look | Comparing needs the right to read the project's hosting, and bringing that to change it. It is written into the log, with the copy's name and how many things | `TestWordPressServiceAccessRules`, `TestCopyWordPress` |
+
 ## Known gaps (accepted for now)
+
+- **What was put into the copy's files goes to the live site with the plugin that it is in.** Somebody who had got into the copy only, by a hole that the live site has no longer, could come back this way. The nightly look for [harmful files](threat-note-web-files.md) goes over both.
+- **Plugins do not hear of pages that came by rows.** WooCommerce, Yoast SEO and Elementor are told. Another one may show what it kept of the old page until somebody saves that.
 
 - **A plugin that speaks with another service by itself does so in the copy, too**, when somebody uses it there: a newsletter, a stock system, a list of customers elsewhere. We cannot know them all. The guide says it, and WordPress tells each plugin that this is a copy (`WP_ENVIRONMENT_TYPE`).
 - **A program that connects to a mail server on its own**, without WordPress and without `sendmail`, sends. Plugins do not do that when they use WordPress's function, which nearly all of them do.
