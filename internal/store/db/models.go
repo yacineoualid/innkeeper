@@ -1094,6 +1094,16 @@ type KeepLink struct {
 	LateBills  []uuid.UUID
 }
 
+type KnownHole struct {
+	Singleton bool
+	AskedAt   *time.Time
+	LookedAt  *time.Time
+	Problem   string
+	Etag      string
+	MadeAt    *time.Time
+	List      []byte
+}
+
 type LateBill struct {
 	InvoiceID   uuid.UUID
 	FirstOn     *time.Time

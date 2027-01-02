@@ -2,7 +2,8 @@
 
 // Package signature checks that a release is Innkeeper's (ADR-0015, ADR-0033
 // decision 7): that this repository's release workflow signed its SHA256SUMS,
-// for the tag of its version. It is a package of its own because of the many
+// for the tag of its version; or that the list of known holes is (ADR-0089).
+// It is a package of its own because of the many
 // modules that Sigstore's library brings. Only ik-update may import it.
 package signature
 
@@ -34,6 +35,8 @@ const (
 const (
 	issuer   = "https://token.actions.githubusercontent.com"
 	workflow = "https://github.com/" + release.Repository + "/.github/workflows/release.yml@refs/tags/"
+	// lister makes the list of known holes, as it is in main and nowhere else.
+	lister = "https://github.com/" + release.Repository + "/.github/workflows/holes.yml@refs/heads/main"
 )
 
 // builtIn are Sigstore's public keys as they were when this version was made
@@ -86,7 +89,19 @@ func Check(sums, sigstoreBundle []byte, v string, keys []Keys) error {
 		}
 		tag = regexp.QuoteMeta("v" + v)
 	}
-	who, err := verify.NewShortCertificateIdentity(issuer, "", "", "^"+regexp.QuoteMeta(workflow)+tag+"$")
+	return by("^"+regexp.QuoteMeta(workflow)+tag+"$", "Innkeeper's release workflow", sums, sigstoreBundle, keys)
+}
+
+// CheckHoles returns nil if bundle shows that the workflow in main that makes the
+// list of known holes signed it.
+func CheckHoles(list, sigstoreBundle []byte, keys []Keys) error {
+	return by("^"+regexp.QuoteMeta(lister)+"$", "the workflow that makes the list", list, sigstoreBundle, keys)
+}
+
+// by checks that a workflow signed data. Its name is a regular expression, and
+// called is what people know it as.
+func by(name, called string, data, sigstoreBundle []byte, keys []Keys) error {
+	who, err := verify.NewShortCertificateIdentity(issuer, "", "", name)
 	if err != nil {
 		return err
 	}
@@ -97,13 +112,13 @@ func Check(sums, sigstoreBundle []byte, v string, keys []Keys) error {
 	var all []string
 	for _, k := range keys {
 		// A policy anew, as it reads what was signed.
-		err := check(b, verify.NewPolicy(verify.WithArtifact(bytes.NewReader(sums)), verify.WithCertificateIdentity(who)), k)
+		err := check(b, verify.NewPolicy(verify.WithArtifact(bytes.NewReader(data)), verify.WithCertificateIdentity(who)), k)
 		if err == nil {
 			return nil
 		}
 		all = append(all, fmt.Sprintf("with %s: %v", k.name, err))
 	}
-	return errors.New("the signature is not of Innkeeper's release workflow: " + strings.Join(all, "; "))
+	return errors.New("the signature is not of " + called + ": " + strings.Join(all, "; "))
 }
 
 func check(b *bundle.Bundle, policy verify.PolicyBuilder, k Keys) error {

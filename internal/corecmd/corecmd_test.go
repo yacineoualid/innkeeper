@@ -439,12 +439,12 @@ func TestRecoveryKit(t *testing.T) {
 }
 
 func TestReleasesAt(t *testing.T) {
-	for base, want := range map[string][2]string{
-		"":                               {"", ""}, // GitHub
-		"https://mirror.example.com/ik/": {"https://mirror.example.com/ik/releases", "https://mirror.example.com/ik/download"},
+	for base, want := range map[string][3]string{
+		"":                               {"", "", ""}, // GitHub
+		"https://mirror.example.com/ik/": {"https://mirror.example.com/ik/releases", "https://mirror.example.com/ik/download", "https://mirror.example.com/ik/lists"},
 	} {
-		if api, downloads := releasesAt(base); api != want[0] || downloads != want[1] {
-			t.Errorf("releasesAt(%q) = %q, %q", base, api, downloads)
+		if api, downloads, lists := releasesAt(base); api != want[0] || downloads != want[1] || lists != want[2] {
+			t.Errorf("releasesAt(%q) = %q, %q, %q", base, api, downloads, lists)
 		}
 	}
 }

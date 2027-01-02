@@ -1,0 +1,25 @@
+# Threat note: known holes in WordPress
+
+**Scope**: the list of known holes, how it is made and how it gets to an installation ([ADR-0089](../adr/0089-known-holes-in-wordpress.md)). What an installation does with it is to follow with the comparison.
+
+Somebody who can change the list can do two things. They can hide a hole, so that nobody hears of it. Or they can make one up, so that people turn a plugin off, or update when they would not. They cannot have a server install something of theirs: an update comes from WordPress.org or the plugin's makers, as ever.
+
+| Threat | What we do | How it is tested |
+|---|---|---|
+| Somebody on the way, or at the place where the list lies, puts another one there | It is signed by our workflow, as releases are. An installation uses none without that signature: it checks it before it unpacks anything | `TestCheckHoles`, `TestKeeper` |
+| Somebody who can write to the repository signs a list of their own, on a branch | Only the workflow as it is in `main` counts, by its name and its branch. `main` takes changes by pull request only | `TestCheckHoles`: a branch, a longer name, another workflow, another repository |
+| Whoever makes the list makes a release, too | The two have names of their own, and neither counts for the other | `TestCheckHoles` |
+| An old list is given out again, in which a hole is missing | One that is older than the one that is there is not taken. After three days without a newer one, the console says that the list is old | `TestKeeper` |
+| The list unpacks to more than the memory has | At most 16 MB are loaded, and at most 128 MB unpacked. The real one has 0.6 and 3 | `TestRead` |
+| An entry of the CVE list has something in it for us to run or to show | The maker takes numbers, versions of a strict form, and words of its own for what a hole does. Of the text of others, only the plugin's title gets into the list, for comparing. It is shown nowhere | `TestRanges`, `TestMake` |
+| One entry that cannot be read stops all others | It is left out and counted. A list with a tenth fewer holes than the last one is not published | `TestMake`; `compare` in the maker |
+| The code that reads what others wrote gets hold of the signature | It runs in a job of its own, which can write nowhere and sign nothing. The job that signs runs no code of the project, as with releases | The workflow `holes.yml` |
+| Somebody learns from the questions which plugins a host has | Each installation loads the whole list. The question has nothing in it but its address | `TestKeeper` looks at what is sent |
+| A hole is given to the wrong plugin, and people turn off one that is fine | The folder's name counts, from the entry itself, its links or WordPress.org. A title alone counts only for what is not at WordPress.org. Holes of paid editions are told apart by their versions | `TestIn`, `TestMake`; on 2027-01-02, the 2,000 most used plugins in their newest version: 24 with a hole, and each says that it goes up to exactly that version |
+
+## What is left
+
+- **The CVE list says what somebody entered.** A wrong version there is a wrong one here. Who makes a plugin can have an entry corrected.
+- **Half a day passes** in the middle from the day that a hole is told until it is in the list. Some are used within hours.
+- **About one in twelve is known by its title only**, and most of these are paid plugins. If the installed one calls itself something else, nobody is told.
+- **Entries without versions are left out**: some 1,600, most of them old.

@@ -141,3 +141,34 @@ func TestBuiltInKeys(t *testing.T) {
 		t.Fatal("no keys are taken for some")
 	}
 }
+
+// TestCheckHoles has the list of known holes signed by others, among them the same workflow on a branch.
+func TestCheckHoles(t *testing.T) {
+	a, keys := authority(t)
+	other, _ := authority(t)
+	const issuer = signaturetest.Issuer
+	list := []byte("a list")
+	good := sign(t, a, signaturetest.Lister, issuer, list)
+	if err := CheckHoles(list, good, keys); err != nil {
+		t.Errorf("the list: %v", err)
+	}
+	for name, c := range map[string]struct {
+		list, bundle []byte
+	}{
+		"another list":             {[]byte("a 1ist"), good},
+		"no signature":             {list, nil},
+		"another authority":        {list, sign(t, other, signaturetest.Lister, issuer, list)},
+		"the workflow on a branch": {list, sign(t, a, strings.Replace(signaturetest.Lister, "heads/main", "heads/claude/x", 1), issuer, list)},
+		"on a longer branch":       {list, sign(t, a, signaturetest.Lister+"-2", issuer, list)},
+		"the release workflow":     {list, sign(t, a, signaturetest.Workflow("v0.2.0"), issuer, list)},
+		"another repository":       {list, sign(t, a, strings.Replace(signaturetest.Lister, "yacineoualid", "somebody", 1), issuer, list)},
+		"another issuer":           {list, sign(t, a, signaturetest.Lister, "https://evil.example", list)},
+	} {
+		if err := CheckHoles(c.list, c.bundle, keys); err == nil {
+			t.Errorf("%s is taken", name)
+		}
+	}
+	if err := Check(list, good, "", keys); err == nil {
+		t.Error("who makes the list can release")
+	}
+}

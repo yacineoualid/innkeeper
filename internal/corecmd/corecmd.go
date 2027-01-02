@@ -52,6 +52,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/find"
 	"github.com/yacineoualid/innkeeper/internal/firewall"
 	"github.com/yacineoualid/innkeeper/internal/guard"
+	"github.com/yacineoualid/innkeeper/internal/holes/keeper"
 	"github.com/yacineoualid/innkeeper/internal/hooks"
 	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/hosting/catalog"
@@ -236,7 +237,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	fs.BoolVar(&o.withoutCopy, "migrate-without-copy", env.get("INNKEEPER_MIGRATE_WITHOUT_COPY", "") == "yes",
 		"update the database's tables even if it cannot be copied first (INNKEEPER_MIGRATE_WITHOUT_COPY=yes)")
 	fs.StringVar(&o.releasesURL, "releases-url", env.get("INNKEEPER_RELEASES_URL", ""),
-		"where to look for newer releases instead of GitHub: a mirror with the list at URL/releases and the files at URL/download/TAG (INNKEEPER_RELEASES_URL)")
+		"where to look for newer releases instead of GitHub: a mirror with the list at URL/releases, the files at URL/download/TAG and the list of known holes in URL/lists (INNKEEPER_RELEASES_URL)")
 	fs.StringVar(&o.viesURL, "vies-url", env.get("INNKEEPER_VIES_URL", ""),
 		"where to ask whether a VAT number is good, instead of the European Commission's VIES (INNKEEPER_VIES_URL)")
 	fs.StringVar(&o.ecbURL, "ecb-url", env.get("INNKEEPER_ECB_URL", ""),
@@ -491,6 +492,7 @@ type services struct {
 	firewall  *firewall.Service
 	quota     *quota.Service
 	updates   *updates.Service
+	holes     *keeper.Keeper
 	guard     *guard.Service
 	access    *access.Service
 	customers *customers.Service
@@ -716,7 +718,8 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 	nodeSvc.OnConnect(guardSvc.Sync)
 	nodeSvc.OnSignIns(guardSvc.Record)
 	nodeSvc.OnWrongToken(func(ctx context.Context, addr netip.Addr) { guardSvc.Failed(ctx, guard.Servers, addr) })
-	api, downloads := releasesAt(o.releasesURL)
+	api, downloads, lists := releasesAt(o.releasesURL)
+	knownHoles := keeper.New(st, keeper.Config{Address: lists, Dir: stateDir(o)}, log)
 	updateSvc := updates.New(st, updates.Config{
 		Version: version.Version, API: api, Downloads: downloads, PublicURL: o.publicURL,
 		Ask: nodeSvc.Ask, BackedUp: backups.HasPlace, BackUp: backupSvc.BackUpFirst, BackupEnded: backupSvc.Ended, WakeBackups: backupSvc.Wake,
@@ -799,7 +802,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 			Brands: book, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, InvitationURL: identity.InvitationURL(book),
 		}, log),
 		hooks: hooks.New(st, hooks.Config{PublicURL: o.publicURL, Keyring: keyring, Tell: noticeSvc.TellOwners}, log),
-		jobs:  runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, moves: moveSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
+		jobs:  runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, moves: moveSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc, holes: knownHoles,
 		access: accessSvc, customers: customerSvc, brands: brandSvc, resellers: resellerSvc, backIn: backInSvc, notices: noticeSvc,
 	}, nil
 }
@@ -817,11 +820,11 @@ func (i ideas) Names(ctx context.Context, about, language string, most int) ([]s
 
 // releasesAt returns where releases are listed and where their files are, for
 // a place other than GitHub: BASE/releases and BASE/download/TAG/FILE.
-func releasesAt(base string) (api, downloads string) {
+func releasesAt(base string) (api, downloads, lists string) {
 	if base = strings.TrimRight(base, "/"); base == "" {
-		return "", ""
+		return "", "", ""
 	}
-	return base + "/releases", base + "/download"
+	return base + "/releases", base + "/download", base + "/lists"
 }
 
 // publicPorts returns the ports of the control plane that others can reach.
@@ -945,6 +948,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	background.Go(func() { all.firewall.Run(serveCtx) })
 	background.Go(func() { all.guard.Run(serveCtx) })
 	background.Go(func() { all.updates.Run(serveCtx) })
+	background.Go(func() { all.holes.Run(serveCtx) })
 	background.Go(func() { all.ai.Run(serveCtx) })
 	background.Go(func() { all.programs.Run(serveCtx) })
 	background.Go(func() { all.hooks.Run(serveCtx) })

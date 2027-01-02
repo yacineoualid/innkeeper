@@ -84,7 +84,7 @@ If the main server cannot reach GitHub, set another address in `/etc/innkeeper/c
 INNKEEPER_RELEASES_URL=https://mirror.example.com/innkeeper
 ```
 
-It needs two things there: `releases`, the answer of `https://api.github.com/repos/yacineoualid/innkeeper/releases`, and the files of each release in `download/v0.2.0/`.
+It needs two things there: `releases`, the answer of `https://api.github.com/repos/yacineoualid/innkeeper/releases`, and the files of each release in `download/v0.2.0/`. The list of known holes in WordPress comes from there, too: put `holes.json.gz` and `holes.json.gz.sigstore.json` of the repository's branch [`lists`](https://github.com/yacineoualid/innkeeper/tree/lists) into `lists/`, every three hours.
 
 That is for the news. Where a server loads an update from is for its root alone to say, in `/etc/innkeeper/update.json` on each server:
 
