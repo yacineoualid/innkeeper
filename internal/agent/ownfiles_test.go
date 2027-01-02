@@ -139,9 +139,14 @@ func TestPackFolder(t *testing.T) {
 		t.Error("it goes on though nobody takes it")
 	}
 
-	// As many at once as there are places, and not one more.
-	for range cap(f.own.slots) - len(f.own.slots) {
-		f.own.slots <- struct{}{}
+	// As many at once as there are places, and not one more. The last one gives its place
+	// back a moment after it has ended.
+	for range cap(f.own.slots) {
+		select {
+		case f.own.slots <- struct{}{}:
+		case <-time.After(10 * time.Second):
+			t.Fatal("somebody keeps a place")
+		}
 	}
 	if r := pack(newFakeTunnel(), home); code(r) != agentv1.AgentError_CODE_BUSY {
 		t.Errorf("one too many: %v", r)
