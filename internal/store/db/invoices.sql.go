@@ -13,6 +13,64 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countInvoices = `-- name: CountInvoices :many
+SELECT i.currency, count(*)::bigint AS "all", count(*) FILTER (WHERE i.number IS NULL)::bigint AS drafts,
+    count(*) FILTER (WHERE i.number IS NOT NULL AND e.owed <> 0 AND i.due_at >= $1::timestamptz)::bigint AS open,
+    count(*) FILTER (WHERE i.number IS NOT NULL AND e.owed <> 0 AND i.due_at < $1::timestamptz)::bigint AS overdue,
+    coalesce(sum(e.owed), 0)::bigint AS owed, coalesce(sum(e.owed) FILTER (WHERE i.due_at < $1::timestamptz), 0)::bigint AS late
+FROM invoices i LEFT JOIN (
+    SELECT l.invoice_id, sum(l.amount) AS owed FROM ledger_entries l WHERE l.invoice_id IS NOT NULL GROUP BY l.invoice_id HAVING sum(l.amount) <> 0
+) e ON e.invoice_id = i.id
+WHERE i.seller_id = $2
+    AND (i.kind <> 'opening' OR NOT EXISTS (SELECT 1 FROM ledger_movements m JOIN ledger_movements u ON u.undoes_id = m.id WHERE m.key = 'opening:' || i.id::text))
+GROUP BY i.currency ORDER BY i.currency
+`
+
+type CountInvoicesParams struct {
+	Now      time.Time
+	SellerID uuid.UUID
+}
+
+type CountInvoicesRow struct {
+	Currency string
+	All      int64
+	Drafts   int64
+	Open     int64
+	Overdue  int64
+	Owed     int64
+	Late     int64
+}
+
+// How many bills of a seller there are in each state, for each currency, and what is owed for them. It counts
+// what ListInvoices lists.
+func (q *Queries) CountInvoices(ctx context.Context, arg CountInvoicesParams) ([]CountInvoicesRow, error) {
+	rows, err := q.db.Query(ctx, countInvoices, arg.Now, arg.SellerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountInvoicesRow{}
+	for rows.Next() {
+		var i CountInvoicesRow
+		if err := rows.Scan(
+			&i.Currency,
+			&i.All,
+			&i.Drafts,
+			&i.Open,
+			&i.Overdue,
+			&i.Owed,
+			&i.Late,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const creditedOfInvoice = `-- name: CreditedOfInvoice :many
 SELECT l.credits_line::integer AS line, sum(l.net)::bigint AS net
 FROM invoice_lines l JOIN invoices n ON n.id = l.invoice_id

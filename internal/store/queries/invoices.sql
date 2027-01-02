@@ -98,6 +98,20 @@ WHERE (sqlc.narg('seller_id')::uuid IS NULL OR i.seller_id = sqlc.narg('seller_i
 ORDER BY coalesce(i.issued_at, i.created_at) DESC, i.id DESC
 LIMIT @most::integer;
 
+-- name: CountInvoices :many
+-- How many bills of a seller there are in each state, for each currency, and what is owed for them. It counts
+-- what ListInvoices lists.
+SELECT i.currency, count(*)::bigint AS "all", count(*) FILTER (WHERE i.number IS NULL)::bigint AS drafts,
+    count(*) FILTER (WHERE i.number IS NOT NULL AND e.owed <> 0 AND i.due_at >= @now::timestamptz)::bigint AS open,
+    count(*) FILTER (WHERE i.number IS NOT NULL AND e.owed <> 0 AND i.due_at < @now::timestamptz)::bigint AS overdue,
+    coalesce(sum(e.owed), 0)::bigint AS owed, coalesce(sum(e.owed) FILTER (WHERE i.due_at < @now::timestamptz), 0)::bigint AS late
+FROM invoices i LEFT JOIN (
+    SELECT l.invoice_id, sum(l.amount) AS owed FROM ledger_entries l WHERE l.invoice_id IS NOT NULL GROUP BY l.invoice_id HAVING sum(l.amount) <> 0
+) e ON e.invoice_id = i.id
+WHERE i.seller_id = @seller_id
+    AND (i.kind <> 'opening' OR NOT EXISTS (SELECT 1 FROM ledger_movements m JOIN ledger_movements u ON u.undoes_id = m.id WHERE m.key = 'opening:' || i.id::text))
+GROUP BY i.currency ORDER BY i.currency;
+
 -- name: ListInvoiceLines :many
 SELECT * FROM invoice_lines WHERE invoice_id = @invoice_id ORDER BY position;
 

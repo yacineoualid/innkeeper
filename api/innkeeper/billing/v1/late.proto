@@ -119,6 +119,12 @@ message LateLetter {
   google.protobuf.Timestamp sent_on = 2;
 }
 
+// LateAhead is something that is to come.
+message LateAhead {
+  LateStep step = 1;
+  google.protobuf.Timestamp on = 2;
+}
+
 // LateBill is a bill that is not paid in time.
 message LateBill {
   string customer_id = 1;
@@ -154,6 +160,10 @@ message LateBill {
   // They are a reseller by it (ADR-0068). When projects would be suspended, they change nothing as one any
   // more. What their customers have goes on.
   bool reseller = 22;
+  // All that comes if nobody pays it, one after the other, as it looks today: the next step first. Empty
+  // while somebody has to decide something first, such as their bank, and if nothing more comes by itself. If
+  // the staff gave more time, it is what comes after that.
+  repeated LateAhead ahead = 23;
 }
 
 // LeftOut is a customer to whom nothing happens.

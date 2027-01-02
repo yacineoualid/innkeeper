@@ -181,6 +181,63 @@ func (r Rules) EndsOn(suspended, said time.Time) time.Time {
 	return Open(latest(add(suspended, r.End), &soonest))
 }
 
+// Day is a step, and the day on which it comes.
+type Day struct {
+	Step Step
+	On   time.Time
+}
+
+// Ahead returns all that comes of a bill from today on if nobody pays it, one after the other. It does with a
+// copy of the bill what happens with the real one, step by step, so that it cannot say anything else than what
+// will happen. suspended is the day on which its projects were suspended, and said the one on which the letter
+// about the end went out. Nil for neither.
+func (r Rules) Ahead(b Bill, suspended, said *time.Time, today time.Time) []Day {
+	var out []Day
+	for {
+		step, on := r.Next(b)
+		if suspended != nil {
+			var more bool
+			if step, on, more = r.Ending(*suspended, said, b.Told); !more {
+				return out
+			}
+		}
+		if step == None {
+			return out
+		}
+		if on.Before(today) {
+			on = today
+		}
+		if step == Suspend || step == End {
+			on = Open(on)
+		}
+		out, today = append(out, Day{step, on}), on
+		switch step {
+		case First, Second, Last:
+			if day, ok := r.Says(b, on); ok {
+				b.On = &day
+				if b.Said == nil {
+					b.Said = &on
+				}
+			}
+			switch step {
+			case First:
+				b.First = &on
+			case Second:
+				b.Second = &on
+			case Last:
+				b.Last = &on
+			}
+			b.Told = &on
+		case Suspend:
+			suspended = &on
+		case EndsLetter:
+			said, b.Told = &on, &on
+		case End:
+			return out
+		}
+	}
+}
+
 // Removal is what is known of a project whose product has ended.
 type Removal struct {
 	// Ended is the day on which it did.

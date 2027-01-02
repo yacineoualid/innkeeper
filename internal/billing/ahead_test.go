@@ -91,6 +91,16 @@ func TestAheadOfALateBill(t *testing.T) {
 		t.Errorf("before it is late: %v", r)
 	}
 	foreseen := map[string]string{} // by the day on which it was read
+	var steps string                // all that was to come, as the staff read it on the first day
+	staff := func() (string, *billingv1.LateBill) {
+		t.Helper()
+		l := h.late(h.anna)[0]
+		var out []string
+		for _, a := range l.GetAhead() {
+			out = append(out, strings.ToLower(strings.TrimPrefix(a.GetStep().String(), "LATE_STEP_"))+" "+dayAt(a.GetOn()))
+		}
+		return strings.Join(out, ", "), l
+	}
 	note := func() *billingv1.BillBehind {
 		t.Helper()
 		late := h.ahead(h.anna).GetLate()
@@ -106,6 +116,14 @@ func TestAheadOfALateBill(t *testing.T) {
 			foreseen[h.now.Format(time.DateOnly)] = dayAt(b.GetStopsOn()) + " " + dayAt(b.GetEndsOn())
 			if (b.GetStoppedOn() != nil) != stopped {
 				t.Errorf("on %s: %v", h.now.Format(time.DateOnly), b)
+			}
+			// What is left of it for the staff, and the customer reads no other day.
+			left, l := staff()
+			if steps == "" {
+				steps = left
+			}
+			if !strings.HasSuffix(steps, left) || dayAt(l.GetAhead()[0].GetOn()) != dayAt(l.GetNextOn()) || l.GetAhead()[0].GetStep() != l.GetNext() {
+				t.Errorf("on %s the staff read %q and %v, and on the first day %q", h.now.Format(time.DateOnly), left, l, steps)
 			}
 			h.whole(1)
 		}
@@ -127,6 +145,12 @@ func TestAheadOfALateBill(t *testing.T) {
 	until(ends, true)
 	if b := note(); dayAt(b.GetEndedOn()) != ends || b.GetEndsOn() != nil {
 		t.Errorf("on %s, when it was to end: %v", ends, b)
+	}
+	if want := "first_letter 2027-01-21, second_letter 2027-01-28, last_letter 2027-02-03, suspended 2027-02-04, ends_letter 2027-03-14, ended " + ends; steps != want {
+		t.Errorf("the staff read %s, want %s", steps, want)
+	}
+	if left, _ := staff(); left != "" {
+		t.Errorf("and after that %s", left)
 	}
 	for day, said := range foreseen {
 		want := "2027-02-04 " + ends
@@ -151,6 +175,10 @@ func TestAheadSaysWhatIsTheirs(t *testing.T) {
 	h.ok("give more time", err)
 	if b := late(); b.GetWaits() != billingv1.Behind_BEHIND_MORE_TIME || dayAt(b.GetMoreUntil()) != "2027-02-10" || b.GetStopsOn() != nil || b.GetEndsOn() != nil || strings.Contains(b.String(), "hospital") {
 		t.Errorf("with more time: %v", b)
+	}
+	// The staff read what comes after that.
+	if a := h.late(h.anna)[0].GetAhead(); len(a) != 6 || dayAt(a[0].GetOn()) != "2027-02-13" || a[3].GetStep() != billingv1.LateStep_LATE_STEP_SUSPENDED || dayAt(a[3].GetOn()) != "2027-03-01" {
+		t.Errorf("with more time, the staff read %v", a)
 	}
 	_, err = h.s.GiveMoreTime(h.ctx, &billingv1.GiveMoreTimeRequest{CustomerId: h.anna.String(), InvoiceId: bill.GetId()})
 	h.ok("take it back", err)

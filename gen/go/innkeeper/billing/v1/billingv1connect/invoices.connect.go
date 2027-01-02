@@ -32,6 +32,9 @@ const (
 	// InvoiceServiceListAllInvoicesProcedure is the procedure name of the InvoiceService's
 	// ListAllInvoices RPC.
 	InvoiceServiceListAllInvoicesProcedure = "/innkeeper.billing.v1.InvoiceService/ListAllInvoices"
+	// InvoiceServiceCountInvoicesProcedure is the procedure name of the InvoiceService's CountInvoices
+	// RPC.
+	InvoiceServiceCountInvoicesProcedure = "/innkeeper.billing.v1.InvoiceService/CountInvoices"
 	// InvoiceServiceReadInvoiceProcedure is the procedure name of the InvoiceService's ReadInvoice RPC.
 	InvoiceServiceReadInvoiceProcedure = "/innkeeper.billing.v1.InvoiceService/ReadInvoice"
 	// InvoiceServiceReadAnyInvoiceProcedure is the procedure name of the InvoiceService's
@@ -70,6 +73,14 @@ var (
 			StreamType:       connect.StreamTypeUnary,
 			Schema:           v1.File_innkeeper_billing_v1_invoices_proto.Services().ByName("InvoiceService").Methods().ByName("ListAllInvoices"),
 			Procedure:        InvoiceServiceListAllInvoicesProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	invoiceServiceCountInvoicesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_billing_v1_invoices_proto.Services().ByName("InvoiceService").Methods().ByName("CountInvoices"),
+			Procedure:        InvoiceServiceCountInvoicesProcedure,
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
@@ -150,6 +161,8 @@ type InvoiceServiceClient interface {
 	// ListAllInvoices returns the bills and credit notes of all customers, the
 	// newest first, up to 100 at once.
 	ListAllInvoices(context.Context, *v1.ListAllInvoicesRequest) (*v1.ListAllInvoicesResponse, error)
+	// CountInvoices says how many bills there are in each state, and what is still to be paid for them.
+	CountInvoices(context.Context, *v1.CountInvoicesRequest) (*v1.CountInvoicesResponse, error)
 	// ReadInvoice returns a bill or credit note of a customer with its lines.
 	ReadInvoice(context.Context, *v1.ReadInvoiceRequest) (*v1.ReadInvoiceResponse, error)
 	// ReadAnyInvoice returns a bill or credit note with its lines, also of a
@@ -191,6 +204,8 @@ type InvoiceServiceHandler interface {
 	// ListAllInvoices returns the bills and credit notes of all customers, the
 	// newest first, up to 100 at once.
 	ListAllInvoices(context.Context, *v1.ListAllInvoicesRequest) (*v1.ListAllInvoicesResponse, error)
+	// CountInvoices says how many bills there are in each state, and what is still to be paid for them.
+	CountInvoices(context.Context, *v1.CountInvoicesRequest) (*v1.CountInvoicesResponse, error)
 	// ReadInvoice returns a bill or credit note of a customer with its lines.
 	ReadInvoice(context.Context, *v1.ReadInvoiceRequest) (*v1.ReadInvoiceResponse, error)
 	// ReadAnyInvoice returns a bill or credit note with its lines, also of a
@@ -225,6 +240,7 @@ func RegisterInvoiceServiceHandler(server *connect.Server, svc InvoiceServiceHan
 	server.Register(
 		connect.Method{Spec: invoiceServiceListInvoicesSpec(), Handler: adapter.listInvoices},
 		connect.Method{Spec: invoiceServiceListAllInvoicesSpec(), Handler: adapter.listAllInvoices},
+		connect.Method{Spec: invoiceServiceCountInvoicesSpec(), Handler: adapter.countInvoices},
 		connect.Method{Spec: invoiceServiceReadInvoiceSpec(), Handler: adapter.readInvoice},
 		connect.Method{Spec: invoiceServiceReadAnyInvoiceSpec(), Handler: adapter.readAnyInvoice},
 		connect.Method{Spec: invoiceServiceReadPaperSpec(), Handler: adapter.readPaper},
@@ -246,6 +262,10 @@ func (UnimplementedInvoiceServiceHandler) ListInvoices(context.Context, *v1.List
 
 func (UnimplementedInvoiceServiceHandler) ListAllInvoices(context.Context, *v1.ListAllInvoicesRequest) (*v1.ListAllInvoicesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.billing.v1.InvoiceService.ListAllInvoices is not implemented")
+}
+
+func (UnimplementedInvoiceServiceHandler) CountInvoices(context.Context, *v1.CountInvoicesRequest) (*v1.CountInvoicesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.billing.v1.InvoiceService.CountInvoices is not implemented")
 }
 
 func (UnimplementedInvoiceServiceHandler) ReadInvoice(context.Context, *v1.ReadInvoiceRequest) (*v1.ReadInvoiceResponse, error) {
@@ -299,6 +319,14 @@ func (c *invoiceServiceClient) ListInvoices(ctx context.Context, req *v1.ListInv
 func (c *invoiceServiceClient) ListAllInvoices(ctx context.Context, req *v1.ListAllInvoicesRequest) (*v1.ListAllInvoicesResponse, error) {
 	var res v1.ListAllInvoicesResponse
 	if err := c.client.CallUnary(ctx, invoiceServiceListAllInvoicesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *invoiceServiceClient) CountInvoices(ctx context.Context, req *v1.CountInvoicesRequest) (*v1.CountInvoicesResponse, error) {
+	var res v1.CountInvoicesResponse
+	if err := c.client.CallUnary(ctx, invoiceServiceCountInvoicesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -396,6 +424,18 @@ func (h invoiceServiceHandler) listAllInvoices(ctx context.Context, _ connect.Sp
 		return err
 	}
 	res, err := h.svc.ListAllInvoices(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h invoiceServiceHandler) countInvoices(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CountInvoicesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CountInvoices(ctx, &req)
 	if err != nil {
 		return err
 	}

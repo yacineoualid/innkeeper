@@ -38,6 +38,12 @@ service InvoiceService {
       get: "/bills"
     };
   }
+  // CountInvoices says how many bills there are in each state, and what is still to be paid for them.
+  rpc CountInvoices(CountInvoicesRequest) returns (CountInvoicesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.resellers) = true;
+  }
   // ReadInvoice returns a bill or credit note of a customer with its lines.
   rpc ReadInvoice(ReadInvoiceRequest) returns (ReadInvoiceResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -483,4 +489,27 @@ message CreditInvoiceRequest {
 
 message CreditInvoiceResponse {
   InvoiceDetails details = 1;
+}
+
+message CountInvoicesRequest {
+  // Whose; empty for the first firm of the host.
+  string seller_id = 1 [(innkeeper.options.v1.names) = NAMES_SELLER];
+}
+
+message CountInvoicesResponse {
+  // Bills, credit notes and drafts.
+  uint32 all = 1;
+  // Each as ListAllInvoices has it with that state.
+  uint32 drafts = 2;
+  uint32 open = 3;
+  uint32 overdue = 4;
+  // For each currency in which something is still to be paid.
+  repeated OwedSum owed = 5;
+}
+
+// OwedSum is what is still to be paid for all bills in a currency.
+message OwedSum {
+  innkeeper.sales.v1.Money owed = 1;
+  // How much of it should have been paid by now.
+  innkeeper.sales.v1.Money overdue = 2;
 }

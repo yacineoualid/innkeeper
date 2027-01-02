@@ -691,6 +691,18 @@ func TestListAllInvoices(t *testing.T) {
 	if got := list(&billingv1.ListAllInvoicesRequest{State: billingv1.InvoiceState_INVOICE_STATE_OVERDUE, Search: "bikes"}); len(got.GetInvoices()) != 57 {
 		t.Errorf("%d of Bert's are late", len(got.GetInvoices()))
 	}
+	// One more that is not late, and a credit note, which is owed by nobody.
+	_, err := h.s.CreditInvoice(h.ctx, &billingv1.CreditInvoiceRequest{CustomerId: h.anna.String(), InvoiceId: rest.GetInvoices()[20].GetId(), Reason: "It was down"})
+	h.ok("take one back", err)
+	h.bill(h.anna, line("Hosting", 1200))
+	n, err := h.s.CountInvoices(h.ctx, &billingv1.CountInvoicesRequest{})
+	h.ok("count them", err)
+	if n.GetAll() != 123 || n.GetDrafts() != 1 || n.GetOpen() != 1 || n.GetOverdue() != 116 {
+		t.Errorf("counted %v", n)
+	}
+	if o := n.GetOwed(); len(o) != 1 || o[0].GetOwed().GetUnits() != 116*500+1200 || o[0].GetOverdue().GetUnits() != 116*500 || o[0].GetOwed().GetCurrency() != "EUR" {
+		t.Errorf("owed is %v", o)
+	}
 }
 
 // TestMadeUpYears makes up what happens with some customers' money, mistakes included, and

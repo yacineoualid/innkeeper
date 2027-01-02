@@ -325,6 +325,59 @@ func (x *LateLetter) GetSentOn() *timestamppb.Timestamp {
 	return nil
 }
 
+// LateAhead is something that is to come.
+type LateAhead struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Step          LateStep               `protobuf:"varint,1,opt,name=step,proto3,enum=innkeeper.billing.v1.LateStep" json:"step,omitempty"`
+	On            *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=on,proto3" json:"on,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LateAhead) Reset() {
+	*x = LateAhead{}
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LateAhead) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LateAhead) ProtoMessage() {}
+
+func (x *LateAhead) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LateAhead.ProtoReflect.Descriptor instead.
+func (*LateAhead) Descriptor() ([]byte, []int) {
+	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *LateAhead) GetStep() LateStep {
+	if x != nil {
+		return x.Step
+	}
+	return LateStep_LATE_STEP_UNSPECIFIED
+}
+
+func (x *LateAhead) GetOn() *timestamppb.Timestamp {
+	if x != nil {
+		return x.On
+	}
+	return nil
+}
+
 // LateBill is a bill that is not paid in time.
 type LateBill struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
@@ -360,14 +413,18 @@ type LateBill struct {
 	EndedOn *timestamppb.Timestamp `protobuf:"bytes,21,opt,name=ended_on,json=endedOn,proto3" json:"ended_on,omitempty"`
 	// They are a reseller by it (ADR-0068). When projects would be suspended, they change nothing as one any
 	// more. What their customers have goes on.
-	Reseller      bool `protobuf:"varint,22,opt,name=reseller,proto3" json:"reseller,omitempty"`
+	Reseller bool `protobuf:"varint,22,opt,name=reseller,proto3" json:"reseller,omitempty"`
+	// All that comes if nobody pays it, one after the other, as it looks today: the next step first. Empty
+	// while somebody has to decide something first, such as their bank, and if nothing more comes by itself. If
+	// the staff gave more time, it is what comes after that.
+	Ahead         []*LateAhead `protobuf:"bytes,23,rep,name=ahead,proto3" json:"ahead,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *LateBill) Reset() {
 	*x = LateBill{}
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[2]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -379,7 +436,7 @@ func (x *LateBill) String() string {
 func (*LateBill) ProtoMessage() {}
 
 func (x *LateBill) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[2]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -392,7 +449,7 @@ func (x *LateBill) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LateBill.ProtoReflect.Descriptor instead.
 func (*LateBill) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{2}
+	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *LateBill) GetCustomerId() string {
@@ -549,6 +606,13 @@ func (x *LateBill) GetReseller() bool {
 	return false
 }
 
+func (x *LateBill) GetAhead() []*LateAhead {
+	if x != nil {
+		return x.Ahead
+	}
+	return nil
+}
+
 // LeftOut is a customer to whom nothing happens.
 type LeftOut struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -562,7 +626,7 @@ type LeftOut struct {
 
 func (x *LeftOut) Reset() {
 	*x = LeftOut{}
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[3]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -574,7 +638,7 @@ func (x *LeftOut) String() string {
 func (*LeftOut) ProtoMessage() {}
 
 func (x *LeftOut) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[3]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -587,7 +651,7 @@ func (x *LeftOut) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeftOut.ProtoReflect.Descriptor instead.
 func (*LeftOut) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *LeftOut) GetCustomerId() string {
@@ -630,7 +694,7 @@ type ListLateRequest struct {
 
 func (x *ListLateRequest) Reset() {
 	*x = ListLateRequest{}
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[4]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -642,7 +706,7 @@ func (x *ListLateRequest) String() string {
 func (*ListLateRequest) ProtoMessage() {}
 
 func (x *ListLateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[4]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -655,7 +719,7 @@ func (x *ListLateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListLateRequest.ProtoReflect.Descriptor instead.
 func (*ListLateRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListLateRequest) GetCustomerId() string {
@@ -693,7 +757,7 @@ type ListLateResponse struct {
 
 func (x *ListLateResponse) Reset() {
 	*x = ListLateResponse{}
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[5]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -705,7 +769,7 @@ func (x *ListLateResponse) String() string {
 func (*ListLateResponse) ProtoMessage() {}
 
 func (x *ListLateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[5]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -718,7 +782,7 @@ func (x *ListLateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListLateResponse.ProtoReflect.Descriptor instead.
 func (*ListLateResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ListLateResponse) GetRules() *LateRules {
@@ -789,7 +853,7 @@ type SaveLateRulesRequest struct {
 
 func (x *SaveLateRulesRequest) Reset() {
 	*x = SaveLateRulesRequest{}
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[6]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -801,7 +865,7 @@ func (x *SaveLateRulesRequest) String() string {
 func (*SaveLateRulesRequest) ProtoMessage() {}
 
 func (x *SaveLateRulesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[6]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -814,7 +878,7 @@ func (x *SaveLateRulesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveLateRulesRequest.ProtoReflect.Descriptor instead.
 func (*SaveLateRulesRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *SaveLateRulesRequest) GetRules() *LateRules {
@@ -839,7 +903,7 @@ type SaveLateRulesResponse struct {
 
 func (x *SaveLateRulesResponse) Reset() {
 	*x = SaveLateRulesResponse{}
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[7]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -851,7 +915,7 @@ func (x *SaveLateRulesResponse) String() string {
 func (*SaveLateRulesResponse) ProtoMessage() {}
 
 func (x *SaveLateRulesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[7]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -864,7 +928,7 @@ func (x *SaveLateRulesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveLateRulesResponse.ProtoReflect.Descriptor instead.
 func (*SaveLateRulesResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{8}
 }
 
 type GiveMoreTimeRequest struct {
@@ -881,7 +945,7 @@ type GiveMoreTimeRequest struct {
 
 func (x *GiveMoreTimeRequest) Reset() {
 	*x = GiveMoreTimeRequest{}
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[8]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -893,7 +957,7 @@ func (x *GiveMoreTimeRequest) String() string {
 func (*GiveMoreTimeRequest) ProtoMessage() {}
 
 func (x *GiveMoreTimeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[8]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -906,7 +970,7 @@ func (x *GiveMoreTimeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GiveMoreTimeRequest.ProtoReflect.Descriptor instead.
 func (*GiveMoreTimeRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{8}
+	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GiveMoreTimeRequest) GetCustomerId() string {
@@ -945,7 +1009,7 @@ type GiveMoreTimeResponse struct {
 
 func (x *GiveMoreTimeResponse) Reset() {
 	*x = GiveMoreTimeResponse{}
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[9]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -957,7 +1021,7 @@ func (x *GiveMoreTimeResponse) String() string {
 func (*GiveMoreTimeResponse) ProtoMessage() {}
 
 func (x *GiveMoreTimeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[9]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -970,7 +1034,7 @@ func (x *GiveMoreTimeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GiveMoreTimeResponse.ProtoReflect.Descriptor instead.
 func (*GiveMoreTimeResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{9}
+	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{10}
 }
 
 type RemindNowRequest struct {
@@ -983,7 +1047,7 @@ type RemindNowRequest struct {
 
 func (x *RemindNowRequest) Reset() {
 	*x = RemindNowRequest{}
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[10]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -995,7 +1059,7 @@ func (x *RemindNowRequest) String() string {
 func (*RemindNowRequest) ProtoMessage() {}
 
 func (x *RemindNowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[10]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1008,7 +1072,7 @@ func (x *RemindNowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemindNowRequest.ProtoReflect.Descriptor instead.
 func (*RemindNowRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{10}
+	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RemindNowRequest) GetCustomerId() string {
@@ -1033,7 +1097,7 @@ type RemindNowResponse struct {
 
 func (x *RemindNowResponse) Reset() {
 	*x = RemindNowResponse{}
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[11]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1045,7 +1109,7 @@ func (x *RemindNowResponse) String() string {
 func (*RemindNowResponse) ProtoMessage() {}
 
 func (x *RemindNowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[11]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1058,7 +1122,7 @@ func (x *RemindNowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemindNowResponse.ProtoReflect.Descriptor instead.
 func (*RemindNowResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{11}
+	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{12}
 }
 
 type SayTransfersBookedRequest struct {
@@ -1071,7 +1135,7 @@ type SayTransfersBookedRequest struct {
 
 func (x *SayTransfersBookedRequest) Reset() {
 	*x = SayTransfersBookedRequest{}
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[12]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1083,7 +1147,7 @@ func (x *SayTransfersBookedRequest) String() string {
 func (*SayTransfersBookedRequest) ProtoMessage() {}
 
 func (x *SayTransfersBookedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[12]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1096,7 +1160,7 @@ func (x *SayTransfersBookedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SayTransfersBookedRequest.ProtoReflect.Descriptor instead.
 func (*SayTransfersBookedRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{12}
+	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SayTransfersBookedRequest) GetSellerId() string {
@@ -1114,7 +1178,7 @@ type SayTransfersBookedResponse struct {
 
 func (x *SayTransfersBookedResponse) Reset() {
 	*x = SayTransfersBookedResponse{}
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[13]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1126,7 +1190,7 @@ func (x *SayTransfersBookedResponse) String() string {
 func (*SayTransfersBookedResponse) ProtoMessage() {}
 
 func (x *SayTransfersBookedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[13]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1139,7 +1203,7 @@ func (x *SayTransfersBookedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SayTransfersBookedResponse.ProtoReflect.Descriptor instead.
 func (*SayTransfersBookedResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{13}
+	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{14}
 }
 
 type LeaveOutRequest struct {
@@ -1153,7 +1217,7 @@ type LeaveOutRequest struct {
 
 func (x *LeaveOutRequest) Reset() {
 	*x = LeaveOutRequest{}
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[14]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1165,7 +1229,7 @@ func (x *LeaveOutRequest) String() string {
 func (*LeaveOutRequest) ProtoMessage() {}
 
 func (x *LeaveOutRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[14]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1178,7 +1242,7 @@ func (x *LeaveOutRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaveOutRequest.ProtoReflect.Descriptor instead.
 func (*LeaveOutRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{14}
+	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *LeaveOutRequest) GetCustomerId() string {
@@ -1203,7 +1267,7 @@ type LeaveOutResponse struct {
 
 func (x *LeaveOutResponse) Reset() {
 	*x = LeaveOutResponse{}
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[15]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1215,7 +1279,7 @@ func (x *LeaveOutResponse) String() string {
 func (*LeaveOutResponse) ProtoMessage() {}
 
 func (x *LeaveOutResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[15]
+	mi := &file_innkeeper_billing_v1_late_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1228,7 +1292,7 @@ func (x *LeaveOutResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaveOutResponse.ProtoReflect.Descriptor instead.
 func (*LeaveOutResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{15}
+	return file_innkeeper_billing_v1_late_proto_rawDescGZIP(), []int{16}
 }
 
 var File_innkeeper_billing_v1_late_proto protoreflect.FileDescriptor
@@ -1246,7 +1310,10 @@ const file_innkeeper_billing_v1_late_proto_rawDesc = "" +
 	"\n" +
 	"LateLetter\x126\n" +
 	"\x06letter\x18\x01 \x01(\x0e2\x1e.innkeeper.billing.v1.LateStepR\x06letter\x123\n" +
-	"\asent_on\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06sentOn\"\x94\a\n" +
+	"\asent_on\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06sentOn\"k\n" +
+	"\tLateAhead\x122\n" +
+	"\x04step\x18\x01 \x01(\x0e2\x1e.innkeeper.billing.v1.LateStepR\x04step\x12*\n" +
+	"\x02on\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02on\"\xcb\a\n" +
 	"\bLateBill\x12\x1f\n" +
 	"\vcustomer_id\x18\x01 \x01(\tR\n" +
 	"customerId\x12#\n" +
@@ -1274,7 +1341,8 @@ const file_innkeeper_billing_v1_late_proto_rawDesc = "" +
 	"\fsuspended_on\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\vsuspendedOn\x12\x14\n" +
 	"\x05small\x18\x14 \x01(\bR\x05small\x125\n" +
 	"\bended_on\x18\x15 \x01(\v2\x1a.google.protobuf.TimestampR\aendedOn\x12\x1a\n" +
-	"\breseller\x18\x16 \x01(\bR\breseller\"\x8d\x01\n" +
+	"\breseller\x18\x16 \x01(\bR\breseller\x125\n" +
+	"\x05ahead\x18\x17 \x03(\v2\x1f.innkeeper.billing.v1.LateAheadR\x05ahead\"\x8d\x01\n" +
 	"\aLeftOut\x12\x1f\n" +
 	"\vcustomer_id\x18\x01 \x01(\tR\n" +
 	"customerId\x12#\n" +
@@ -1364,70 +1432,74 @@ func file_innkeeper_billing_v1_late_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_billing_v1_late_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_innkeeper_billing_v1_late_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_innkeeper_billing_v1_late_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_innkeeper_billing_v1_late_proto_goTypes = []any{
 	(LateStep)(0),                      // 0: innkeeper.billing.v1.LateStep
 	(LateWait)(0),                      // 1: innkeeper.billing.v1.LateWait
 	(*LateRules)(nil),                  // 2: innkeeper.billing.v1.LateRules
 	(*LateLetter)(nil),                 // 3: innkeeper.billing.v1.LateLetter
-	(*LateBill)(nil),                   // 4: innkeeper.billing.v1.LateBill
-	(*LeftOut)(nil),                    // 5: innkeeper.billing.v1.LeftOut
-	(*ListLateRequest)(nil),            // 6: innkeeper.billing.v1.ListLateRequest
-	(*ListLateResponse)(nil),           // 7: innkeeper.billing.v1.ListLateResponse
-	(*SaveLateRulesRequest)(nil),       // 8: innkeeper.billing.v1.SaveLateRulesRequest
-	(*SaveLateRulesResponse)(nil),      // 9: innkeeper.billing.v1.SaveLateRulesResponse
-	(*GiveMoreTimeRequest)(nil),        // 10: innkeeper.billing.v1.GiveMoreTimeRequest
-	(*GiveMoreTimeResponse)(nil),       // 11: innkeeper.billing.v1.GiveMoreTimeResponse
-	(*RemindNowRequest)(nil),           // 12: innkeeper.billing.v1.RemindNowRequest
-	(*RemindNowResponse)(nil),          // 13: innkeeper.billing.v1.RemindNowResponse
-	(*SayTransfersBookedRequest)(nil),  // 14: innkeeper.billing.v1.SayTransfersBookedRequest
-	(*SayTransfersBookedResponse)(nil), // 15: innkeeper.billing.v1.SayTransfersBookedResponse
-	(*LeaveOutRequest)(nil),            // 16: innkeeper.billing.v1.LeaveOutRequest
-	(*LeaveOutResponse)(nil),           // 17: innkeeper.billing.v1.LeaveOutResponse
-	(*timestamppb.Timestamp)(nil),      // 18: google.protobuf.Timestamp
-	(*v1.Money)(nil),                   // 19: innkeeper.sales.v1.Money
+	(*LateAhead)(nil),                  // 4: innkeeper.billing.v1.LateAhead
+	(*LateBill)(nil),                   // 5: innkeeper.billing.v1.LateBill
+	(*LeftOut)(nil),                    // 6: innkeeper.billing.v1.LeftOut
+	(*ListLateRequest)(nil),            // 7: innkeeper.billing.v1.ListLateRequest
+	(*ListLateResponse)(nil),           // 8: innkeeper.billing.v1.ListLateResponse
+	(*SaveLateRulesRequest)(nil),       // 9: innkeeper.billing.v1.SaveLateRulesRequest
+	(*SaveLateRulesResponse)(nil),      // 10: innkeeper.billing.v1.SaveLateRulesResponse
+	(*GiveMoreTimeRequest)(nil),        // 11: innkeeper.billing.v1.GiveMoreTimeRequest
+	(*GiveMoreTimeResponse)(nil),       // 12: innkeeper.billing.v1.GiveMoreTimeResponse
+	(*RemindNowRequest)(nil),           // 13: innkeeper.billing.v1.RemindNowRequest
+	(*RemindNowResponse)(nil),          // 14: innkeeper.billing.v1.RemindNowResponse
+	(*SayTransfersBookedRequest)(nil),  // 15: innkeeper.billing.v1.SayTransfersBookedRequest
+	(*SayTransfersBookedResponse)(nil), // 16: innkeeper.billing.v1.SayTransfersBookedResponse
+	(*LeaveOutRequest)(nil),            // 17: innkeeper.billing.v1.LeaveOutRequest
+	(*LeaveOutResponse)(nil),           // 18: innkeeper.billing.v1.LeaveOutResponse
+	(*timestamppb.Timestamp)(nil),      // 19: google.protobuf.Timestamp
+	(*v1.Money)(nil),                   // 20: innkeeper.sales.v1.Money
 }
 var file_innkeeper_billing_v1_late_proto_depIdxs = []int32{
-	18, // 0: innkeeper.billing.v1.LateRules.since:type_name -> google.protobuf.Timestamp
-	19, // 1: innkeeper.billing.v1.LateRules.least:type_name -> innkeeper.sales.v1.Money
+	19, // 0: innkeeper.billing.v1.LateRules.since:type_name -> google.protobuf.Timestamp
+	20, // 1: innkeeper.billing.v1.LateRules.least:type_name -> innkeeper.sales.v1.Money
 	0,  // 2: innkeeper.billing.v1.LateLetter.letter:type_name -> innkeeper.billing.v1.LateStep
-	18, // 3: innkeeper.billing.v1.LateLetter.sent_on:type_name -> google.protobuf.Timestamp
-	19, // 4: innkeeper.billing.v1.LateBill.owed:type_name -> innkeeper.sales.v1.Money
-	18, // 5: innkeeper.billing.v1.LateBill.due_on:type_name -> google.protobuf.Timestamp
-	3,  // 6: innkeeper.billing.v1.LateBill.letters:type_name -> innkeeper.billing.v1.LateLetter
-	0,  // 7: innkeeper.billing.v1.LateBill.next:type_name -> innkeeper.billing.v1.LateStep
-	18, // 8: innkeeper.billing.v1.LateBill.next_on:type_name -> google.protobuf.Timestamp
-	1,  // 9: innkeeper.billing.v1.LateBill.wait:type_name -> innkeeper.billing.v1.LateWait
-	18, // 10: innkeeper.billing.v1.LateBill.more_until:type_name -> google.protobuf.Timestamp
-	18, // 11: innkeeper.billing.v1.LateBill.try_on:type_name -> google.protobuf.Timestamp
-	18, // 12: innkeeper.billing.v1.LateBill.suspend_on:type_name -> google.protobuf.Timestamp
-	18, // 13: innkeeper.billing.v1.LateBill.suspended_on:type_name -> google.protobuf.Timestamp
-	18, // 14: innkeeper.billing.v1.LateBill.ended_on:type_name -> google.protobuf.Timestamp
-	18, // 15: innkeeper.billing.v1.LeftOut.at:type_name -> google.protobuf.Timestamp
-	2,  // 16: innkeeper.billing.v1.ListLateResponse.rules:type_name -> innkeeper.billing.v1.LateRules
-	4,  // 17: innkeeper.billing.v1.ListLateResponse.bills:type_name -> innkeeper.billing.v1.LateBill
-	5,  // 18: innkeeper.billing.v1.ListLateResponse.left_out:type_name -> innkeeper.billing.v1.LeftOut
-	18, // 19: innkeeper.billing.v1.ListLateResponse.transfers_to:type_name -> google.protobuf.Timestamp
-	1,  // 20: innkeeper.billing.v1.ListLateResponse.blocked:type_name -> innkeeper.billing.v1.LateWait
-	2,  // 21: innkeeper.billing.v1.SaveLateRulesRequest.rules:type_name -> innkeeper.billing.v1.LateRules
-	18, // 22: innkeeper.billing.v1.GiveMoreTimeRequest.until:type_name -> google.protobuf.Timestamp
-	6,  // 23: innkeeper.billing.v1.LateService.ListLate:input_type -> innkeeper.billing.v1.ListLateRequest
-	8,  // 24: innkeeper.billing.v1.LateService.SaveLateRules:input_type -> innkeeper.billing.v1.SaveLateRulesRequest
-	10, // 25: innkeeper.billing.v1.LateService.GiveMoreTime:input_type -> innkeeper.billing.v1.GiveMoreTimeRequest
-	12, // 26: innkeeper.billing.v1.LateService.RemindNow:input_type -> innkeeper.billing.v1.RemindNowRequest
-	14, // 27: innkeeper.billing.v1.LateService.SayTransfersBooked:input_type -> innkeeper.billing.v1.SayTransfersBookedRequest
-	16, // 28: innkeeper.billing.v1.LateService.LeaveOut:input_type -> innkeeper.billing.v1.LeaveOutRequest
-	7,  // 29: innkeeper.billing.v1.LateService.ListLate:output_type -> innkeeper.billing.v1.ListLateResponse
-	9,  // 30: innkeeper.billing.v1.LateService.SaveLateRules:output_type -> innkeeper.billing.v1.SaveLateRulesResponse
-	11, // 31: innkeeper.billing.v1.LateService.GiveMoreTime:output_type -> innkeeper.billing.v1.GiveMoreTimeResponse
-	13, // 32: innkeeper.billing.v1.LateService.RemindNow:output_type -> innkeeper.billing.v1.RemindNowResponse
-	15, // 33: innkeeper.billing.v1.LateService.SayTransfersBooked:output_type -> innkeeper.billing.v1.SayTransfersBookedResponse
-	17, // 34: innkeeper.billing.v1.LateService.LeaveOut:output_type -> innkeeper.billing.v1.LeaveOutResponse
-	29, // [29:35] is the sub-list for method output_type
-	23, // [23:29] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	19, // 3: innkeeper.billing.v1.LateLetter.sent_on:type_name -> google.protobuf.Timestamp
+	0,  // 4: innkeeper.billing.v1.LateAhead.step:type_name -> innkeeper.billing.v1.LateStep
+	19, // 5: innkeeper.billing.v1.LateAhead.on:type_name -> google.protobuf.Timestamp
+	20, // 6: innkeeper.billing.v1.LateBill.owed:type_name -> innkeeper.sales.v1.Money
+	19, // 7: innkeeper.billing.v1.LateBill.due_on:type_name -> google.protobuf.Timestamp
+	3,  // 8: innkeeper.billing.v1.LateBill.letters:type_name -> innkeeper.billing.v1.LateLetter
+	0,  // 9: innkeeper.billing.v1.LateBill.next:type_name -> innkeeper.billing.v1.LateStep
+	19, // 10: innkeeper.billing.v1.LateBill.next_on:type_name -> google.protobuf.Timestamp
+	1,  // 11: innkeeper.billing.v1.LateBill.wait:type_name -> innkeeper.billing.v1.LateWait
+	19, // 12: innkeeper.billing.v1.LateBill.more_until:type_name -> google.protobuf.Timestamp
+	19, // 13: innkeeper.billing.v1.LateBill.try_on:type_name -> google.protobuf.Timestamp
+	19, // 14: innkeeper.billing.v1.LateBill.suspend_on:type_name -> google.protobuf.Timestamp
+	19, // 15: innkeeper.billing.v1.LateBill.suspended_on:type_name -> google.protobuf.Timestamp
+	19, // 16: innkeeper.billing.v1.LateBill.ended_on:type_name -> google.protobuf.Timestamp
+	4,  // 17: innkeeper.billing.v1.LateBill.ahead:type_name -> innkeeper.billing.v1.LateAhead
+	19, // 18: innkeeper.billing.v1.LeftOut.at:type_name -> google.protobuf.Timestamp
+	2,  // 19: innkeeper.billing.v1.ListLateResponse.rules:type_name -> innkeeper.billing.v1.LateRules
+	5,  // 20: innkeeper.billing.v1.ListLateResponse.bills:type_name -> innkeeper.billing.v1.LateBill
+	6,  // 21: innkeeper.billing.v1.ListLateResponse.left_out:type_name -> innkeeper.billing.v1.LeftOut
+	19, // 22: innkeeper.billing.v1.ListLateResponse.transfers_to:type_name -> google.protobuf.Timestamp
+	1,  // 23: innkeeper.billing.v1.ListLateResponse.blocked:type_name -> innkeeper.billing.v1.LateWait
+	2,  // 24: innkeeper.billing.v1.SaveLateRulesRequest.rules:type_name -> innkeeper.billing.v1.LateRules
+	19, // 25: innkeeper.billing.v1.GiveMoreTimeRequest.until:type_name -> google.protobuf.Timestamp
+	7,  // 26: innkeeper.billing.v1.LateService.ListLate:input_type -> innkeeper.billing.v1.ListLateRequest
+	9,  // 27: innkeeper.billing.v1.LateService.SaveLateRules:input_type -> innkeeper.billing.v1.SaveLateRulesRequest
+	11, // 28: innkeeper.billing.v1.LateService.GiveMoreTime:input_type -> innkeeper.billing.v1.GiveMoreTimeRequest
+	13, // 29: innkeeper.billing.v1.LateService.RemindNow:input_type -> innkeeper.billing.v1.RemindNowRequest
+	15, // 30: innkeeper.billing.v1.LateService.SayTransfersBooked:input_type -> innkeeper.billing.v1.SayTransfersBookedRequest
+	17, // 31: innkeeper.billing.v1.LateService.LeaveOut:input_type -> innkeeper.billing.v1.LeaveOutRequest
+	8,  // 32: innkeeper.billing.v1.LateService.ListLate:output_type -> innkeeper.billing.v1.ListLateResponse
+	10, // 33: innkeeper.billing.v1.LateService.SaveLateRules:output_type -> innkeeper.billing.v1.SaveLateRulesResponse
+	12, // 34: innkeeper.billing.v1.LateService.GiveMoreTime:output_type -> innkeeper.billing.v1.GiveMoreTimeResponse
+	14, // 35: innkeeper.billing.v1.LateService.RemindNow:output_type -> innkeeper.billing.v1.RemindNowResponse
+	16, // 36: innkeeper.billing.v1.LateService.SayTransfersBooked:output_type -> innkeeper.billing.v1.SayTransfersBookedResponse
+	18, // 37: innkeeper.billing.v1.LateService.LeaveOut:output_type -> innkeeper.billing.v1.LeaveOutResponse
+	32, // [32:38] is the sub-list for method output_type
+	26, // [26:32] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_billing_v1_late_proto_init() }
@@ -1441,7 +1513,7 @@ func file_innkeeper_billing_v1_late_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_billing_v1_late_proto_rawDesc), len(file_innkeeper_billing_v1_late_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   16,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
