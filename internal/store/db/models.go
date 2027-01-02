@@ -1095,13 +1095,14 @@ type KeepLink struct {
 }
 
 type KnownHole struct {
-	Singleton bool
-	AskedAt   *time.Time
-	LookedAt  *time.Time
-	Problem   string
-	Etag      string
-	MadeAt    *time.Time
-	List      []byte
+	Singleton        bool
+	AskedAt          *time.Time
+	LookedAt         *time.Time
+	Problem          string
+	Etag             string
+	MadeAt           *time.Time
+	List             []byte
+	ClosesEverywhere bool
 }
 
 type LateBill struct {
@@ -2310,6 +2311,10 @@ type Site struct {
 	UpdatesAtNight         bool
 	NightLookedAt          *time.Time
 	PagesToLookAt          []string
+	ClosesHoles            bool
+	HolesLookedAt          *time.Time
+	TryWantedAt            *time.Time
+	TryWantedBy            *uuid.UUID
 }
 
 type SiteCheck struct {
@@ -2926,6 +2931,7 @@ type WordpressTry struct {
 	EndedAt   *time.Time
 	ToldAt    *time.Time
 	Settled   bool
+	ForAHole  bool
 }
 
 type Zone struct {

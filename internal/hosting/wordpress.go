@@ -327,6 +327,7 @@ var (
 		"undo":   hostingv1.WordPressJobKind_WORD_PRESS_JOB_KIND_UNDO,
 		"move":   hostingv1.WordPressJobKind_WORD_PRESS_JOB_KIND_MOVE,
 		"bring":  hostingv1.WordPressJobKind_WORD_PRESS_JOB_KIND_BRING,
+		"off":    hostingv1.WordPressJobKind_WORD_PRESS_JOB_KIND_OFF,
 	}
 	wordPressJobStates = map[agentv1.WordPressJob_State]hostingv1.WordPressJobState{
 		agentv1.WordPressJob_STATE_RUNNING:   hostingv1.WordPressJobState_WORD_PRESS_JOB_STATE_RUNNING,

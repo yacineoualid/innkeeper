@@ -86,6 +86,12 @@ const jobNames: Record<
     back: "The changes from the copy did not fit, so the site is back as it was",
     failed: "Nothing came from the copy",
   },
+  [WordPressJobKind.OFF]: {
+    running: "Turning it off",
+    name: "change",
+    done: "It is turned off, and the site works. You can turn it on again in WordPress.",
+    back: "The site did not work without it, so it is on again",
+  },
 };
 
 /** What a change to WordPress does or did, in words. */

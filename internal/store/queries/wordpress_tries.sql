@@ -2,8 +2,8 @@
 -- Updates of WordPress that are tried on a copy first (ADR-0088).
 
 -- name: InsertWordPressTry :exec
-INSERT INTO wordpress_tries (id, site_id, copy_id, asked_by, at_night, wanted, started_at, since)
-VALUES (@id, @site_id, @copy_id, sqlc.narg(asked_by), @at_night, @wanted, @now, @now);
+INSERT INTO wordpress_tries (id, site_id, copy_id, asked_by, at_night, for_a_hole, wanted, started_at, since)
+VALUES (@id, @site_id, @copy_id, sqlc.narg(asked_by), @at_night, @for_a_hole, @wanted, @now, @now);
 
 -- name: LastWordPressTry :one
 -- The last one of a site.
@@ -47,7 +47,7 @@ SELECT s.id FROM sites s
 WHERE s.for_trying AND s.removed_at IS NULL AND NOT EXISTS (SELECT 1 FROM wordpress_tries t WHERE t.copy_id = s.id AND t.state IN ('copying', 'trying'));
 
 -- name: SetWordPressCare :one
-UPDATE sites SET updates_at_night = @at_night, pages_to_look_at = @pages
+UPDATE sites SET updates_at_night = @at_night, pages_to_look_at = @pages, closes_holes = @closes_holes
 WHERE id = @id AND removed_at IS NULL
 RETURNING *;
 
@@ -63,6 +63,38 @@ ORDER BY a.node_id, s.night_looked_at NULLS FIRST, s.id;
 -- name: SetNightLookedAt :exec
 UPDATE sites SET night_looked_at = @now::timestamptz WHERE id = @id;
 
+-- name: WantWordPressTries :execrows
+-- Sites that are to have all updates tried once it is their turn.
+UPDATE sites SET try_wanted_at = @now::timestamptz, try_wanted_by = sqlc.narg(wanted_by)
+WHERE id = ANY (@ids::uuid[]) AND kind = 'php' AND removed_at IS NULL AND copy_of IS NULL AND try_wanted_at IS NULL;
+
+-- name: SitesWhoseTurnItIs :many
+-- One of those for each server on which nothing is being tried now: that which has waited longest.
+SELECT DISTINCT ON (a.node_id) s.id, s.try_wanted_by
+FROM sites s JOIN hosting_accounts a ON a.id = s.account_id
+WHERE s.try_wanted_at IS NOT NULL AND s.removed_at IS NULL AND a.removed_at IS NULL AND a.suspended_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM wordpress_tries t JOIN sites o ON o.id = t.site_id JOIN hosting_accounts p ON p.id = o.account_id WHERE t.ended_at IS NULL AND p.node_id = a.node_id)
+ORDER BY a.node_id, s.try_wanted_at, s.id;
+
+-- name: TakeTurn :execrows
+UPDATE sites SET try_wanted_at = NULL, try_wanted_by = NULL WHERE id = @id AND try_wanted_at IS NOT NULL;
+
+-- name: WaitsForTurn :one
+SELECT (try_wanted_at IS NOT NULL)::boolean FROM sites WHERE id = @id;
+
+-- name: SitesWithHolesToClose :many
+-- One site for each server on which nothing is being tried now, with a hole that anybody can use, where somebody wants these closed.
+SELECT DISTINCT ON (a.node_id) s.id
+FROM sites s JOIN hosting_accounts a ON a.id = s.account_id
+WHERE (s.closes_holes OR (SELECT closes_everywhere FROM known_holes)) AND s.kind = 'php' AND s.removed_at IS NULL AND a.removed_at IS NULL AND a.suspended_at IS NULL
+    AND EXISTS (SELECT 1 FROM wordpress_parts p WHERE p.site_id = s.id AND p.grade = 3)
+    AND (s.holes_looked_at IS NULL OR s.holes_looked_at < @before::timestamptz)
+    AND NOT EXISTS (SELECT 1 FROM wordpress_tries t JOIN sites o ON o.id = t.site_id JOIN hosting_accounts p ON p.id = o.account_id WHERE t.ended_at IS NULL AND p.node_id = a.node_id)
+ORDER BY a.node_id, s.holes_looked_at NULLS FIRST, s.id;
+
+-- name: SetHolesLookedAt :exec
+UPDATE sites SET holes_looked_at = @now::timestamptz WHERE id = @id;
+
 -- name: SettleWordPressTries :exec
 UPDATE wordpress_tries SET settled = true WHERE site_id = @site_id AND ended_at IS NOT NULL AND NOT settled;
 
@@ -73,7 +105,7 @@ FROM wordpress_tries t
 JOIN sites s ON s.id = t.site_id
 JOIN hosting_accounts a ON a.id = s.account_id
 JOIN project_audiences pa ON pa.account_id = a.id
-WHERE t.at_night AND t.ended_at IS NOT NULL AND t.told_at IS NULL AND s.removed_at IS NULL AND a.removed_at IS NULL
+WHERE (t.at_night AND NOT @for_a_hole::boolean OR t.for_a_hole AND @for_a_hole) AND t.ended_at IS NOT NULL AND t.told_at IS NULL AND s.removed_at IS NULL AND a.removed_at IS NULL
 ORDER BY pa.customer_id, a.name, s.name
 FOR UPDATE OF t;
 

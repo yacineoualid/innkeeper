@@ -232,6 +232,8 @@ const actions: Record<string, string> = {
   "hosting.wordpress_brought": "Changes of a copy brought to the live site",
   "hosting.wordpress_tried": "Updates of WordPress being tried on a copy",
   "hosting.wordpress_care_changed": "How updates of WordPress are cared for changed",
+  "hosting.wordpress_plugins_turned_off": "Plugins of WordPress turned off",
+  "hosting.closing_holes_changed": "Closing of known holes on all sites changed",
   "hosting.wordpress_undone": "WordPress put back as it was",
   "hosting.wordpress_moved": "WordPress moved to another address",
   "hosting.domain_added": "Domain added",

@@ -25,7 +25,7 @@ func (s *Service) tellOfNight(ctx context.Context) error {
 		return nil
 	}
 	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
-		rows, err := q.TriesToTell(ctx)
+		rows, err := q.TriesToTell(ctx, false)
 		if err != nil {
 			return err
 		}

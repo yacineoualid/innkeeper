@@ -47,6 +47,21 @@ const (
 	// WordPressServiceSetWordPressCareProcedure is the procedure name of the WordPressService's
 	// SetWordPressCare RPC.
 	WordPressServiceSetWordPressCareProcedure = "/innkeeper.hosting.v1.WordPressService/SetWordPressCare"
+	// WordPressServiceTurnOffWordPressPluginsProcedure is the procedure name of the WordPressService's
+	// TurnOffWordPressPlugins RPC.
+	WordPressServiceTurnOffWordPressPluginsProcedure = "/innkeeper.hosting.v1.WordPressService/TurnOffWordPressPlugins"
+	// WordPressServiceListWordPressesProcedure is the procedure name of the WordPressService's
+	// ListWordPresses RPC.
+	WordPressServiceListWordPressesProcedure = "/innkeeper.hosting.v1.WordPressService/ListWordPresses"
+	// WordPressServiceUpdateWordPressesProcedure is the procedure name of the WordPressService's
+	// UpdateWordPresses RPC.
+	WordPressServiceUpdateWordPressesProcedure = "/innkeeper.hosting.v1.WordPressService/UpdateWordPresses"
+	// WordPressServiceGetKnownHolesProcedure is the procedure name of the WordPressService's
+	// GetKnownHoles RPC.
+	WordPressServiceGetKnownHolesProcedure = "/innkeeper.hosting.v1.WordPressService/GetKnownHoles"
+	// WordPressServiceSetClosingHolesProcedure is the procedure name of the WordPressService's
+	// SetClosingHoles RPC.
+	WordPressServiceSetClosingHolesProcedure = "/innkeeper.hosting.v1.WordPressService/SetClosingHoles"
 	// WordPressServiceUndoWordPressUpdateProcedure is the procedure name of the WordPressService's
 	// UndoWordPressUpdate RPC.
 	WordPressServiceUndoWordPressUpdateProcedure = "/innkeeper.hosting.v1.WordPressService/UndoWordPressUpdate"
@@ -123,6 +138,43 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_innkeeper_hosting_v1_wordpress_proto.Services().ByName("WordPressService").Methods().ByName("SetWordPressCare"),
 			Procedure:  WordPressServiceSetWordPressCareProcedure,
+		}
+	})
+	wordPressServiceTurnOffWordPressPluginsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_wordpress_proto.Services().ByName("WordPressService").Methods().ByName("TurnOffWordPressPlugins"),
+			Procedure:  WordPressServiceTurnOffWordPressPluginsProcedure,
+		}
+	})
+	wordPressServiceListWordPressesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_hosting_v1_wordpress_proto.Services().ByName("WordPressService").Methods().ByName("ListWordPresses"),
+			Procedure:        WordPressServiceListWordPressesProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	wordPressServiceUpdateWordPressesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_wordpress_proto.Services().ByName("WordPressService").Methods().ByName("UpdateWordPresses"),
+			Procedure:  WordPressServiceUpdateWordPressesProcedure,
+		}
+	})
+	wordPressServiceGetKnownHolesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_hosting_v1_wordpress_proto.Services().ByName("WordPressService").Methods().ByName("GetKnownHoles"),
+			Procedure:        WordPressServiceGetKnownHolesProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	wordPressServiceSetClosingHolesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_wordpress_proto.Services().ByName("WordPressService").Methods().ByName("SetClosingHoles"),
+			Procedure:  WordPressServiceSetClosingHolesProcedure,
 		}
 	})
 	wordPressServiceUndoWordPressUpdateSpec = sync.OnceValue(func() connect.Spec {
@@ -209,6 +261,18 @@ type WordPressServiceClient interface {
 	StopWordPressTry(context.Context, *v1.StopWordPressTryRequest) (*v1.StopWordPressTryResponse, error)
 	// SetWordPressCare has updates tried at night, and made if nothing is worse, or ends that. It also names pages to look at.
 	SetWordPressCare(context.Context, *v1.SetWordPressCareRequest) (*v1.SetWordPressCareResponse, error)
+	// TurnOffWordPressPlugins turns plugins off, such as one with a hole that no update closes yet (ADR-0089). Its files and its settings
+	// stay. The site is kept before, as with an update, and comes back if it does not work afterwards.
+	TurnOffWordPressPlugins(context.Context, *v1.TurnOffWordPressPluginsRequest) (*v1.TurnOffWordPressPluginsResponse, error)
+	// ListWordPresses returns the WordPress sites that the caller sees, those with the worst holes first.
+	ListWordPresses(context.Context, *v1.ListWordPressesRequest) (*v1.ListWordPressesResponse, error)
+	// UpdateWordPresses has all that there is updated in some sites, each tried on a copy first. On each server, one site goes after the
+	// other. The answer comes before any of that: ListWordPresses says how far it is.
+	UpdateWordPresses(context.Context, *v1.UpdateWordPressesRequest) (*v1.UpdateWordPressesResponse, error)
+	// GetKnownHoles says how the list of known holes is, and whether the host has holes closed on all sites.
+	GetKnownHoles(context.Context, *v1.GetKnownHolesRequest) (*v1.GetKnownHolesResponse, error)
+	// SetClosingHoles has holes that anybody can use closed on all sites, within the hour and tried on a copy first, or ends that.
+	SetClosingHoles(context.Context, *v1.SetClosingHolesRequest) (*v1.SetClosingHolesResponse, error)
 	// UndoWordPressUpdate puts the copy from before the last change back. What
 	// was written to the site since then is lost.
 	UndoWordPressUpdate(context.Context, *v1.UndoWordPressUpdateRequest) (*v1.UndoWordPressUpdateResponse, error)
@@ -268,6 +332,18 @@ type WordPressServiceHandler interface {
 	StopWordPressTry(context.Context, *v1.StopWordPressTryRequest) (*v1.StopWordPressTryResponse, error)
 	// SetWordPressCare has updates tried at night, and made if nothing is worse, or ends that. It also names pages to look at.
 	SetWordPressCare(context.Context, *v1.SetWordPressCareRequest) (*v1.SetWordPressCareResponse, error)
+	// TurnOffWordPressPlugins turns plugins off, such as one with a hole that no update closes yet (ADR-0089). Its files and its settings
+	// stay. The site is kept before, as with an update, and comes back if it does not work afterwards.
+	TurnOffWordPressPlugins(context.Context, *v1.TurnOffWordPressPluginsRequest) (*v1.TurnOffWordPressPluginsResponse, error)
+	// ListWordPresses returns the WordPress sites that the caller sees, those with the worst holes first.
+	ListWordPresses(context.Context, *v1.ListWordPressesRequest) (*v1.ListWordPressesResponse, error)
+	// UpdateWordPresses has all that there is updated in some sites, each tried on a copy first. On each server, one site goes after the
+	// other. The answer comes before any of that: ListWordPresses says how far it is.
+	UpdateWordPresses(context.Context, *v1.UpdateWordPressesRequest) (*v1.UpdateWordPressesResponse, error)
+	// GetKnownHoles says how the list of known holes is, and whether the host has holes closed on all sites.
+	GetKnownHoles(context.Context, *v1.GetKnownHolesRequest) (*v1.GetKnownHolesResponse, error)
+	// SetClosingHoles has holes that anybody can use closed on all sites, within the hour and tried on a copy first, or ends that.
+	SetClosingHoles(context.Context, *v1.SetClosingHolesRequest) (*v1.SetClosingHolesResponse, error)
 	// UndoWordPressUpdate puts the copy from before the last change back. What
 	// was written to the site since then is lost.
 	UndoWordPressUpdate(context.Context, *v1.UndoWordPressUpdateRequest) (*v1.UndoWordPressUpdateResponse, error)
@@ -310,6 +386,11 @@ func RegisterWordPressServiceHandler(server *connect.Server, svc WordPressServic
 		connect.Method{Spec: wordPressServiceReadWordPressTrySpec(), Handler: adapter.readWordPressTry},
 		connect.Method{Spec: wordPressServiceStopWordPressTrySpec(), Handler: adapter.stopWordPressTry},
 		connect.Method{Spec: wordPressServiceSetWordPressCareSpec(), Handler: adapter.setWordPressCare},
+		connect.Method{Spec: wordPressServiceTurnOffWordPressPluginsSpec(), Handler: adapter.turnOffWordPressPlugins},
+		connect.Method{Spec: wordPressServiceListWordPressesSpec(), Handler: adapter.listWordPresses},
+		connect.Method{Spec: wordPressServiceUpdateWordPressesSpec(), Handler: adapter.updateWordPresses},
+		connect.Method{Spec: wordPressServiceGetKnownHolesSpec(), Handler: adapter.getKnownHoles},
+		connect.Method{Spec: wordPressServiceSetClosingHolesSpec(), Handler: adapter.setClosingHoles},
 		connect.Method{Spec: wordPressServiceUndoWordPressUpdateSpec(), Handler: adapter.undoWordPressUpdate},
 		connect.Method{Spec: wordPressServiceMoveWordPressSpec(), Handler: adapter.moveWordPress},
 		connect.Method{Spec: wordPressServiceCopyWordPressSpec(), Handler: adapter.copyWordPress},
@@ -350,6 +431,26 @@ func (UnimplementedWordPressServiceHandler) StopWordPressTry(context.Context, *v
 
 func (UnimplementedWordPressServiceHandler) SetWordPressCare(context.Context, *v1.SetWordPressCareRequest) (*v1.SetWordPressCareResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.WordPressService.SetWordPressCare is not implemented")
+}
+
+func (UnimplementedWordPressServiceHandler) TurnOffWordPressPlugins(context.Context, *v1.TurnOffWordPressPluginsRequest) (*v1.TurnOffWordPressPluginsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.WordPressService.TurnOffWordPressPlugins is not implemented")
+}
+
+func (UnimplementedWordPressServiceHandler) ListWordPresses(context.Context, *v1.ListWordPressesRequest) (*v1.ListWordPressesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.WordPressService.ListWordPresses is not implemented")
+}
+
+func (UnimplementedWordPressServiceHandler) UpdateWordPresses(context.Context, *v1.UpdateWordPressesRequest) (*v1.UpdateWordPressesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.WordPressService.UpdateWordPresses is not implemented")
+}
+
+func (UnimplementedWordPressServiceHandler) GetKnownHoles(context.Context, *v1.GetKnownHolesRequest) (*v1.GetKnownHolesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.WordPressService.GetKnownHoles is not implemented")
+}
+
+func (UnimplementedWordPressServiceHandler) SetClosingHoles(context.Context, *v1.SetClosingHolesRequest) (*v1.SetClosingHolesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.WordPressService.SetClosingHoles is not implemented")
 }
 
 func (UnimplementedWordPressServiceHandler) UndoWordPressUpdate(context.Context, *v1.UndoWordPressUpdateRequest) (*v1.UndoWordPressUpdateResponse, error) {
@@ -439,6 +540,46 @@ func (c *wordPressServiceClient) StopWordPressTry(ctx context.Context, req *v1.S
 func (c *wordPressServiceClient) SetWordPressCare(ctx context.Context, req *v1.SetWordPressCareRequest) (*v1.SetWordPressCareResponse, error) {
 	var res v1.SetWordPressCareResponse
 	if err := c.client.CallUnary(ctx, wordPressServiceSetWordPressCareSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *wordPressServiceClient) TurnOffWordPressPlugins(ctx context.Context, req *v1.TurnOffWordPressPluginsRequest) (*v1.TurnOffWordPressPluginsResponse, error) {
+	var res v1.TurnOffWordPressPluginsResponse
+	if err := c.client.CallUnary(ctx, wordPressServiceTurnOffWordPressPluginsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *wordPressServiceClient) ListWordPresses(ctx context.Context, req *v1.ListWordPressesRequest) (*v1.ListWordPressesResponse, error) {
+	var res v1.ListWordPressesResponse
+	if err := c.client.CallUnary(ctx, wordPressServiceListWordPressesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *wordPressServiceClient) UpdateWordPresses(ctx context.Context, req *v1.UpdateWordPressesRequest) (*v1.UpdateWordPressesResponse, error) {
+	var res v1.UpdateWordPressesResponse
+	if err := c.client.CallUnary(ctx, wordPressServiceUpdateWordPressesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *wordPressServiceClient) GetKnownHoles(ctx context.Context, req *v1.GetKnownHolesRequest) (*v1.GetKnownHolesResponse, error) {
+	var res v1.GetKnownHolesResponse
+	if err := c.client.CallUnary(ctx, wordPressServiceGetKnownHolesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *wordPressServiceClient) SetClosingHoles(ctx context.Context, req *v1.SetClosingHolesRequest) (*v1.SetClosingHolesResponse, error) {
+	var res v1.SetClosingHolesResponse
+	if err := c.client.CallUnary(ctx, wordPressServiceSetClosingHolesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -588,6 +729,66 @@ func (h wordPressServiceHandler) setWordPressCare(ctx context.Context, _ connect
 		return err
 	}
 	res, err := h.svc.SetWordPressCare(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h wordPressServiceHandler) turnOffWordPressPlugins(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.TurnOffWordPressPluginsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.TurnOffWordPressPlugins(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h wordPressServiceHandler) listWordPresses(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListWordPressesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListWordPresses(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h wordPressServiceHandler) updateWordPresses(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpdateWordPressesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateWordPresses(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h wordPressServiceHandler) getKnownHoles(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetKnownHolesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetKnownHoles(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h wordPressServiceHandler) setClosingHoles(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetClosingHolesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetClosingHoles(ctx, &req)
 	if err != nil {
 		return err
 	}

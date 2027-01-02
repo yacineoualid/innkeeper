@@ -14,18 +14,18 @@ func (h Hole) Says() string {
 	}
 	what := map[What]string{
 		Runs: "run programs of their own in the site", Takes: "get in as somebody else, or get more rights", Database: "read the database", Files: "get at its files",
-		Scripts: "put scripts into its pages", Rights: "do what only others may", Sees: "see what is not for them", Tricks: "have somebody who is signed in do something unawares",
+		Scripts: "put scripts into its pages", Rights: "do what only others may", Sees: "see what is not for them", Tricks: "trick somebody who is signed in into doing something",
 		Calls: "have the server ask others for them", Leads: "lead visitors elsewhere",
 	}[h.What]
 	if what == "" {
 		what = "do more than they should"
 	}
 	s := who + " can " + what
-	if h.Click {
-		s += ", once that person opens a link or a page"
-		if h.What != Tricks {
-			s = strings.Replace(s, "once that person opens", "once somebody else opens", 1)
-		}
+	switch {
+	case h.What == Tricks:
+		s += ", with a link"
+	case h.Click:
+		s += ", if somebody opens a link or a page for them"
 	}
 	return s
 }

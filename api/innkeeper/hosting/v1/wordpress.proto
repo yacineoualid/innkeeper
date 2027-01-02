@@ -64,6 +64,31 @@ service WordPressService {
   rpc SetWordPressCare(SetWordPressCareRequest) returns (SetWordPressCareResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
+  // TurnOffWordPressPlugins turns plugins off, such as one with a hole that no update closes yet (ADR-0089). Its files and its settings
+  // stay. The site is kept before, as with an update, and comes back if it does not work afterwards.
+  rpc TurnOffWordPressPlugins(TurnOffWordPressPluginsRequest) returns (TurnOffWordPressPluginsResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // ListWordPresses returns the WordPress sites that the caller sees, those with the worst holes first.
+  rpc ListWordPresses(ListWordPressesRequest) returns (ListWordPressesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.own) = true;
+  }
+  // UpdateWordPresses has all that there is updated in some sites, each tried on a copy first. On each server, one site goes after the
+  // other. The answer comes before any of that: ListWordPresses says how far it is.
+  rpc UpdateWordPresses(UpdateWordPressesRequest) returns (UpdateWordPressesResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // GetKnownHoles says how the list of known holes is, and whether the host has holes closed on all sites.
+  rpc GetKnownHoles(GetKnownHolesRequest) returns (GetKnownHolesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "nodes.read";
+  }
+  // SetClosingHoles has holes that anybody can use closed on all sites, within the hour and tried on a copy first, or ends that.
+  rpc SetClosingHoles(SetClosingHolesRequest) returns (SetClosingHolesResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
   // UndoWordPressUpdate puts the copy from before the last change back. What
   // was written to the site since then is lost.
   rpc UndoWordPressUpdate(UndoWordPressUpdateRequest) returns (UndoWordPressUpdateResponse) {
@@ -479,6 +504,8 @@ enum WordPressJobKind {
   WORD_PRESS_JOB_KIND_MOVE = 3;
   // Something came from a copy.
   WORD_PRESS_JOB_KIND_BRING = 4;
+  // Plugins were turned off.
+  WORD_PRESS_JOB_KIND_OFF = 5;
 }
 
 enum WordPressJobState {
@@ -510,6 +537,8 @@ message ReadWordPressTryResponse {
   // Not set if nothing was ever tried.
   WordPressTry last = 1;
   WordPressCare care = 2;
+  // All updates are to be tried once it is this site's turn (UpdateWordPresses). StopWordPressTry ends that, too.
+  bool waits = 3;
 }
 
 // WordPressCare is how the updates of a site are cared for.
@@ -518,7 +547,98 @@ message WordPressCare {
   bool at_night = 1;
   // Pages that somebody has named, as paths such as /offers/, besides those that WordPress names.
   repeated string pages = 2;
+  // Holes that anybody can use are closed within the hour, at any time of day, if nothing is worse then (ADR-0089).
+  bool closes_holes = 3;
+  // The host has that done for all sites. SetWordPressCare does not change it.
+  bool closes_everywhere = 4;
 }
+
+message TurnOffWordPressPluginsRequest {
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
+  // By their names (WordPressExtension.name).
+  repeated string plugins = 2;
+}
+
+message TurnOffWordPressPluginsResponse {}
+
+message ListWordPressesRequest {
+  // The sites of this reseller's customers. Empty for all that the caller sees, as with ListAccounts.
+  string reseller_id = 1 [(innkeeper.options.v1.names) = NAMES_RESELLER];
+  // Only sites with a plugin or theme whose title or folder has this in it, or whose own or project's name does.
+  string search = 2;
+}
+
+// ListWordPressesResponse holds at most 500 sites.
+message ListWordPressesResponse {
+  repeated WordPressSite sites = 1;
+  // How many there are.
+  uint32 total = 2;
+  // When the list of known holes was made. Not set if there is none.
+  google.protobuf.Timestamp holes_known_at = 3;
+}
+
+// WordPressSite is a site with a WordPress, as it was when somebody last read it: at night, or when its page was open.
+message WordPressSite {
+  string site_id = 1;
+  string site = 2;
+  string project_id = 3;
+  string project = 4;
+  // Such as "7.2".
+  string version = 5;
+  // How many updates wait, for WordPress, plugins and themes.
+  uint32 updates = 6;
+  // How urgent its worst hole is.
+  WordPressHoleGrade grade = 7;
+  // Those with holes, the worst first; and those that were searched for.
+  repeated WordPressPart parts = 8;
+  google.protobuf.Timestamp read_at = 9;
+  // It waits for its turn to be updated, or is being updated now.
+  bool waits = 10;
+  bool updating = 11;
+  // The caller may update it.
+  bool can_change = 12;
+}
+
+// WordPressPart is WordPress itself, a plugin or a theme in a site.
+message WordPressPart {
+  WordPressTriedKind kind = 1;
+  // Empty for WordPress itself.
+  string name = 2;
+  string title = 3;
+  string version = 4;
+  string new_version = 5;
+  // Not set if there are none.
+  WordPressHoles holes = 6;
+  // WordPress.org has taken it away.
+  bool gone = 7;
+  // It is turned off.
+  bool off = 8;
+}
+
+message UpdateWordPressesRequest {
+  repeated string site_ids = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
+}
+
+message UpdateWordPressesResponse {}
+
+message GetKnownHolesRequest {}
+
+message GetKnownHolesResponse {
+  // When the list was made. Not set if there is none.
+  google.protobuf.Timestamp made_at = 1;
+  // It is so old that holes may be missing.
+  bool old = 2;
+  // Why there is no newer one, in words for people; empty if nothing is wrong.
+  string problem = 3;
+  // Holes that anybody can use are closed on all sites.
+  bool closes_everywhere = 4;
+}
+
+message SetClosingHolesRequest {
+  bool closes_everywhere = 1;
+}
+
+message SetClosingHolesResponse {}
 
 message StopWordPressTryRequest {
   string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];

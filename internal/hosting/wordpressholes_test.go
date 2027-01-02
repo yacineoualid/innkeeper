@@ -259,3 +259,191 @@ func TestTidy(t *testing.T) {
 		t.Errorf("%+v", p)
 	}
 }
+
+// reads is what the server says of the shop, in which WooCommerce has a hole that anybody can use and Forms one that not everybody can.
+func (h *holesTest) reads(woo string) {
+	part := func(name, title, version, newer string) *agentv1.WordPressExtension {
+		if version == newer {
+			newer = ""
+		}
+		return &agentv1.WordPressExtension{Name: name, Title: title, Version: version, NewVersion: newer, Active: true}
+	}
+	h.has = &agentv1.ReadWordPressResponse{Version: "7.1.1", NewVersion: "7.2", Plugins: []*agentv1.WordPressExtension{part("woocommerce", "WooCommerce", woo, "11.4"), part("small", "Small", "1", "2")}}
+}
+
+// minute does what the control plane does in a minute: with the tries, too.
+func (h *holesTest) minute() {
+	h.t.Helper()
+	h.now = h.now.Add(time.Minute)
+	h.turn()
+	for _, step := range []func(context.Context) error{h.svc.takeTurns, h.svc.closeHoles, h.svc.tellOfClosed} {
+		if err := step(bg); err != nil {
+			h.t.Fatal(err)
+		}
+	}
+	h.on()
+}
+
+// TestCloseHoles has a hole closed within the hour, for a site whose people want that, and for all if the host does.
+func TestCloseHoles(t *testing.T) {
+	h := newHolesTest(t)
+	h.list.Plugins = map[string]holes.Entry{"woocommerce": h.list.Plugins["woocommerce"]}
+	h.reads("11.1")
+	old := item(aPlugin, "woocommerce", "WooCommerce", "11.1", "11.4")
+	h.night(item(aCore, "", "", "7.1.1", "7.2"), old)
+	if len(h.news) != 1 {
+		t.Fatalf("emails: %q", h.news)
+	}
+	// Nobody wants that: nothing happens.
+	h.minute()
+	if h.last() != nil {
+		t.Fatalf("a try nobody wanted: %v", h.last())
+	}
+	care := func(c *hostingv1.WordPressCare) *hostingv1.WordPressCare {
+		if c != nil {
+			if _, err := h.wp.SetWordPressCare(h.owner, &hostingv1.SetWordPressCareRequest{SiteId: h.shop.GetId(), Care: c}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		r, err := h.wp.ReadWordPressTry(h.owner, &hostingv1.ReadWordPressTryRequest{SiteId: h.shop.GetId()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r.GetCare()
+	}
+	if c := care(&hostingv1.WordPressCare{ClosesHoles: true}); !c.GetClosesHoles() || c.GetClosesEverywhere() || c.GetAtNight() {
+		t.Errorf("care: %v", c)
+	}
+	h.minute()
+	l := h.last()
+	if l.GetState() != hostingv1.WordPressTryState_WORD_PRESS_TRY_STATE_COPYING || l.GetAtNight() || l.GetAskedBy() != "" {
+		t.Fatalf("the try: %v", l)
+	}
+	h.copied()
+	h.on()
+	// Nothing but what has the hole.
+	if u := h.started[0].GetTry().GetUpdate(); u.GetCore() || u.GetTranslations() || strings.Join(u.GetPlugins(), " ") != "woocommerce" {
+		t.Errorf("tried: %v", u)
+	}
+	h.ends(h.started[0].GetSite(), agentv1.WordPressJob_STATE_SUCCEEDED, "", good("plugin", "woocommerce", "WooCommerce", "11.4"))
+	h.on()
+	h.ends("shop", agentv1.WordPressJob_STATE_SUCCEEDED, "")
+	h.reads("11.4")
+	h.on()
+	h.is("core/ 7.1.1 2 2026-1:2 closes")
+	h.minute()
+	h.told([]string{"Closed by itself: a hole that anybody could use on shop\n", "nothing was worse", "shop (alice)\nUpdated: WooCommerce 1 to 11.4\nhttps://panel.example/"})
+	h.minute()
+	h.told()
+
+	// The next one makes the checkout worse. It is not tried again and again, and people hear that the hole is open.
+	h.list = &holes.List{Format: holes.Format, Made: h.now, Core: h.list.Core, Plugins: map[string]holes.Entry{"woocommerce": {Newest: "11.5", Holes: []holes.Hole{hole("2026-50", holes.Anyone, holes.Runs, 98, "11.5")}}}}
+	h.reads("11.4")
+	h.has.Plugins[0].NewVersion = "11.5"
+	h.now = h.now.Add(2 * time.Hour)
+	h.night(item(aPlugin, "woocommerce", "WooCommerce", "11.4", "11.5"))
+	h.told() // for now: it is to be closed
+	h.minute()
+	h.copied()
+	h.on()
+	h.ends(h.started[len(h.started)-1].GetSite(), agentv1.WordPressJob_STATE_SUCCEEDED, "", worse("woocommerce", "WooCommerce", "11.5"))
+	h.on()
+	h.minute()
+	h.told([]string{"Still open: a hole that anybody can use on shop\n", "turn the plugin off", "Not made: WooCommerce 11.5. With it, the page Checkout answers with the error 500."})
+	tries := h.count("SELECT count(*) FROM wordpress_tries")
+	h.now = h.now.Add(90 * time.Minute)
+	h.minute()
+	if n := h.count("SELECT count(*) FROM wordpress_tries"); n != tries {
+		t.Errorf("%d tries, and there were %d", n, tries)
+	}
+	h.now = h.now.Add(time.Hour)
+	h.minute()
+	h.told([]string{"A hole that anybody can use: WooCommerce on shop\n"})
+
+	// The host has it done for all.
+	care(&hostingv1.WordPressCare{})
+	if _, err := h.wp.SetClosingHoles(h.owner, &hostingv1.SetClosingHolesRequest{ClosesEverywhere: true}); err != nil {
+		t.Fatal(err)
+	}
+	if c := care(nil); c.GetClosesHoles() || !c.GetClosesEverywhere() {
+		t.Errorf("care: %v", c)
+	}
+	h.has.Plugins[0].NewVersion = "11.5.1"
+	h.now = h.now.Add(time.Hour)
+	h.minute()
+	if n := h.count("SELECT count(*) FROM wordpress_tries"); n != tries+1 {
+		t.Errorf("%d tries, and there were %d", n, tries)
+	}
+	k, err := h.wp.GetKnownHoles(h.owner, &hostingv1.GetKnownHolesRequest{})
+	if err != nil || !k.GetClosesEverywhere() || k.GetMadeAt() != nil || k.GetOld() {
+		t.Errorf("the list: %v, %v", err, k)
+	}
+}
+
+// TestManyWordPresses has one list of all sites, and updates them one after the other.
+func TestManyWordPresses(t *testing.T) {
+	h := newHolesTest(t)
+	h.reads("11.1")
+	blog, err := siteHandler{h.svc}.CreateSite(h.owner, &hostingv1.CreateSiteRequest{ProjectId: h.project, Name: "blog", Domain: "blog.example", Kind: hostingv1.SiteKind_SITE_KIND_PHP})
+	if err != nil {
+		t.Fatal(err)
+	}
+	small := item(aCore, "", "", "7.2", "7.2")
+	small.Root = "sites/blog/public"
+	forms := item(aPlugin, "contact-forms", "Contact Forms", "3.0", "3.1")
+	forms.Root = "sites/blog/public"
+	h.night(small, forms, item(aCore, "", "", "7.1.1", "7.2"), item(aPlugin, "woocommerce", "WooCommerce", "11.1", "11.4"), item(aPlugin, "slides-pro", "Slides Pro", "8", ""))
+	list := func(search string) []*hostingv1.WordPressSite {
+		t.Helper()
+		r, err := h.wp.ListWordPresses(h.owner, &hostingv1.ListWordPressesRequest{Search: search})
+		if err != nil || int(r.GetTotal()) != len(r.GetSites()) {
+			t.Fatal(err, r)
+		}
+		return r.GetSites()
+	}
+	all := list("")
+	if len(all) != 2 || all[0].GetSite() != "shop" || all[0].GetUpdates() != 2 || all[0].GetVersion() != "7.1.1" || all[0].GetGrade() != hostingv1.WordPressHoleGrade_WORD_PRESS_HOLE_GRADE_NOW || !all[0].GetCanChange() ||
+		len(all[0].GetParts()) != 2 || all[0].GetParts()[0].GetTitle() != "WooCommerce" || all[0].GetParts()[0].GetHoles().GetHoles()[0].GetCve() != "CVE-2026-10" || all[1].GetSite() != "blog" || len(all[1].GetParts()) != 0 || all[1].GetUpdates() != 1 {
+		t.Errorf("all: %v", all)
+	}
+	// Who has it, and in which version?
+	if got := list(" CONTACT "); len(got) != 1 || got[0].GetSite() != "blog" || len(got[0].GetParts()) != 1 || got[0].GetParts()[0].GetVersion() != "3.0" || got[0].GetParts()[0].GetNewVersion() != "3.1" {
+		t.Errorf("contact: %v", got)
+	}
+	if got := list("slides"); len(got) != 1 || len(got[0].GetParts()) != 3 {
+		t.Errorf("slides: %v", got)
+	}
+	if got := list("nobody has this%"); len(got) != 0 {
+		t.Errorf("nobody: %v", got)
+	}
+
+	// One click for both: the second one waits for its turn.
+	if _, err := h.wp.UpdateWordPresses(h.owner, &hostingv1.UpdateWordPressesRequest{SiteIds: []string{h.shop.GetId(), blog.GetSite().GetId()}}); err != nil {
+		t.Fatal(err)
+	}
+	h.minute()
+	all = list("")
+	if a, b := all[0], all[1]; a.GetUpdating() == b.GetUpdating() || a.GetWaits() == b.GetWaits() || a.GetWaits() == a.GetUpdating() {
+		t.Errorf("one goes, and one waits: %v", all)
+	}
+	h.minute()
+	if n := h.count("SELECT count(*) FROM wordpress_tries"); n != 1 {
+		t.Errorf("%d go at once", n)
+	}
+	waits := all[0].GetSiteId()
+	if !all[0].GetWaits() {
+		waits = all[1].GetSiteId()
+	}
+	if r, err := h.wp.ReadWordPressTry(h.owner, &hostingv1.ReadWordPressTryRequest{SiteId: waits}); err != nil || !r.GetWaits() || r.GetLast() != nil {
+		t.Errorf("the one that waits: %v, %v", err, r)
+	}
+	if _, err := h.wp.StopWordPressTry(h.owner, &hostingv1.StopWordPressTryRequest{SiteId: waits}); err != nil {
+		t.Fatal(err)
+	}
+	if n := h.count("SELECT count(*) FROM sites WHERE try_wanted_at IS NOT NULL"); n != 0 {
+		t.Errorf("%d still wait", n)
+	}
+	if _, err := h.wp.UpdateWordPresses(h.owner, &hostingv1.UpdateWordPressesRequest{}); err == nil {
+		t.Error("nothing was chosen, and something is done")
+	}
+}
