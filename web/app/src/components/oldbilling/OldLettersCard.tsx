@@ -75,7 +75,7 @@ export function OldLettersCard({
         {canManage && !l.canSend && (
           <Notice tone="info">
             There is no email relay yet. Set one up under{" "}
-            <Link to="/console/settings" className="font-medium underline">
+            <Link to="/console/settings" hash="email" className="font-medium underline">
               Settings
             </Link>
             , and the letters can go out.

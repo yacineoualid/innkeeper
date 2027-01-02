@@ -129,7 +129,7 @@ In [the shop](shop.md#what-people-see), they can say so when they order: **With 
 
 **What you see**: *Moves* has what customers bring, with *brought by its customer*. Open one to read its list and how far it is. You can give it up for them, such as if they ask you to. What becomes of it otherwise is theirs to say.
 
-**If you would rather do it yourself**, turn it off under **Settings → Customers bring their sites**. The page then sends them to you.
+**If you would rather do it yourself**, turn it off under **Settings → Customers bring their own sites**. The page then sends them to you.
 
 ## What to know
 

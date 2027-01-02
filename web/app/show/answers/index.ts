@@ -12,10 +12,12 @@ import { machines } from "./machines.ts";
 import { money } from "./money.ts";
 import { names } from "./names.ts";
 import { needs } from "./needs.ts";
+import { others } from "./others.ts";
 import { owed } from "./owed.ts";
 import { people } from "./people.ts";
 import { whatRuns } from "./runs.ts";
 import { safe } from "./safe.ts";
+import { settled } from "./set.ts";
 import { support } from "./support.ts";
 import { watched } from "./watched.ts";
 
@@ -38,4 +40,6 @@ export const answers = (): Made[] => [
   ...answersBehind(),
   ...rest(),
   ...watched(),
+  ...settled(),
+  ...others(),
 ];

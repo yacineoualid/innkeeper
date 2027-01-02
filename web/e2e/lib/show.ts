@@ -158,6 +158,7 @@ export const addresses: Record<Visitor, string[]> = {
     "/console/brands",
     "/console/staff",
     "/console/programs",
+    "/console/programs/webhooks",
     "/console/audit",
     "/console/jobs",
     "/console/account",
@@ -169,7 +170,8 @@ export const addresses: Record<Visitor, string[]> = {
 /** Opens an address as somebody, and waits until all its answers are there. */
 export async function visit(page: Page, address: string, as: Visitor) {
   await page.clock.setFixedTime(morning);
-  await page.goto(`${address}?as=${as}`);
+  const [path, part] = address.split("#");
+  await page.goto(`${path}?as=${as}${part ? `#${part}` : ""}`);
   await page.locator("main h1").first().waitFor();
   await page.waitForLoadState("networkidle");
 }

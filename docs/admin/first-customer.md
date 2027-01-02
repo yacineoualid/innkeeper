@@ -6,7 +6,7 @@ You need a server on which Innkeeper is [installed with an address for the panel
 
 ## 1. Let customers in
 
-In the setup wizard, choose **Shared hosting**. If the wizard is over already, choose **Settings → Let customers in…** ([more](setup-and-settings.md#let-customers-in)).
+In the setup wizard, choose **Shared hosting**. If the wizard is over already, choose **Settings → What it is for → Let customers in…** ([more](setup-and-settings.md#let-customers-in)).
 
 ## 2. Give the server its names
 
@@ -18,13 +18,13 @@ At the provider that has the DNS of your own domain, add:
 | `ns1.host.example` | A | `192.0.2.10` | The first name server |
 | `ns2.host.example` | A | `192.0.2.10` | The second one, for now on the same server. Some registries want [another address](domains.md#a-second-name-server) |
 
-Then, in **Settings → Server identity**, enter the host name, choose **This installation** for the DNS, and enter both name servers. Below, Innkeeper says whether it finds them.
+Then enter the host name in **Settings → This server's addresses**. In **Settings → Name servers**, choose **This installation** for the DNS, and enter both names. Innkeeper says there whether it finds them.
 
 At your hoster, set the **reverse DNS** of `192.0.2.10` to `host1.host.example`, and ask whether **port 25** is open for outgoing mail. Many hosters open it only when asked. Until both are done, much of the mail from your server is refused ([more](mail.md#before-the-first-domain-the-server)).
 
 ## 3. Choose a place for backups
 
-**Settings → Backups**. Take [a bucket at another provider](backups.md#where-backups-go): a directory on the server is lost with the server. Then download the [recovery kit](recovery.md), and keep it somewhere else.
+**Settings → Backups → Where they go**. Take [a bucket at another provider](backups.md#where-backups-go): a directory on the server is lost with the server. Then download the [recovery kit](recovery.md), and keep it somewhere else.
 
 ## 4. Make your plans
 
@@ -33,7 +33,7 @@ A [plan](plans.md) says what a project may have. **Plans → Start with Small, M
 ## 5. Add the customer
 
 1. **Customers → New customer**: enter the name, and the email address of the owner. Choose **Add customer**.
-2. They get a link, by email if you have entered a relay in **Settings → Email**. Otherwise the window shows it once, for you to send.
+2. They get a link, by email if you have entered a relay in **Settings → What this server sends**. Otherwise the window shows it once, for you to send.
 3. On the customer's page, under **Places for projects**, enter how many projects of each plan they may have, such as one *Small*.
 
 That is your part. [More on customers](customers.md).

@@ -14,11 +14,12 @@ import {
   QuestionState,
   type SetAiRequest,
 } from "@innkeeper/api";
+import { Rules } from "@innkeeper/ui";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { StepUpProvider } from "../StepUp.tsx";
+import { Model } from "../setup/rules/Ai.tsx";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
-import { AiSettingsCard } from "./AiSettingsCard.tsx";
 import { Ask } from "./Ask.tsx";
 import { QuestionsCard } from "./Questions.tsx";
 
@@ -156,14 +157,16 @@ function renderSettings(ai: MessageInitShape<typeof AiSchema>, canManage = true)
   });
   const view = renderWithApi(
     <StepUpProvider>
-      <AiSettingsCard canManage={canManage} />
+      <Rules label="AI">
+        <Model canManage={canManage} />
+      </Rules>
     </StepUpProvider>,
     transport,
   );
   return { saved, ...view };
 }
 
-describe("AiSettingsCard", () => {
+describe("the model in the settings", () => {
   it("chooses a model, its price and a budget", async () => {
     const { saved, container } = renderSettings({
       provider: AiProvider.MISTRAL,
@@ -171,9 +174,7 @@ describe("AiSettingsCard", () => {
       settings: { monthlyBudget: 10_000_000n },
     });
     expect(await screen.findByText(/nobody has chosen a model yet/)).toBeInTheDocument();
-    fireEvent.click(
-      screen.getByRole("button", { name: /^(Change the|Choose a) model and its costs$/ }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: /^Choose a model… The model/ }));
     await screen.findByRole("option", { name: "Large 3" });
     fireEvent.change(screen.getByLabelText("Model"), { target: { value: "large" } });
     fireEvent.change(screen.getByLabelText("A million tokens read, in $"), {
@@ -205,9 +206,7 @@ describe("AiSettingsCard", () => {
 
   it("asks for no price of one's own model", async () => {
     const { saved } = renderSettings({ provider: AiProvider.OPENAI_COMPATIBLE, settings: {} });
-    fireEvent.click(
-      await screen.findByRole("button", { name: /^(Change the|Choose a) model and its costs$/ }),
-    );
+    fireEvent.click(await screen.findByRole("button", { name: /^Choose a model… The model/ }));
     await screen.findByRole("option", { name: "Small" });
     fireEvent.change(screen.getByLabelText("Model"), { target: { value: "small" } });
     expect(screen.queryByLabelText("Budget for a month, in $")).toBeNull();
@@ -221,14 +220,12 @@ describe("AiSettingsCard", () => {
     expect(
       await screen.findByText("It answered after 1.2 seconds, for less than $0.01: Hello."),
     ).toBeInTheDocument();
-    expect(screen.getByText("$0.42 of $10.00")).toBeInTheDocument();
+    expect(screen.getByText("large: $0.42 of $10.00 this month")).toBeInTheDocument();
   });
 
-  it("is not there without a provider, and changes nothing for others", async () => {
-    renderSettings({ provider: AiProvider.NONE });
-    await waitFor(() => expect(screen.queryByRole("heading")).toBeNull());
+  it("changes nothing for those who only read", async () => {
     renderSettings(ready, false);
-    await screen.findByText("large");
+    await screen.findByText(/^large:/);
     expect(screen.queryByRole("button")).toBeNull();
   });
 });

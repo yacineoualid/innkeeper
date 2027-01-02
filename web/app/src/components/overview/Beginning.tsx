@@ -32,7 +32,12 @@ export function Beginning() {
                 <p className="font-semibold">{s.label}</p>
                 <p className="text-fg-muted">{s.hint}</p>
               </div>
-              <Link to={s.to} className={buttonClasses()} aria-label={`Do it: ${s.label}`}>
+              <Link
+                to={s.to}
+                hash={s.hash}
+                className={buttonClasses()}
+                aria-label={`Do it: ${s.label}`}
+              >
                 Do it
               </Link>
             </li>

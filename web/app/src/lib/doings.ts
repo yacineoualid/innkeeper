@@ -541,7 +541,7 @@ export function hostDoings({
         icon: Users,
         to: "/console/staff",
         words: "invite staff team employee admin role add",
-        asked: { show: "Invitations" },
+        asked: { open: "person" },
       },
     staff &&
       support &&
@@ -573,7 +573,7 @@ export function hostDoings({
         icon: Settings,
         to: "/console/settings",
         words: "hostname domain address nameserver identity settings time zone",
-        asked: { show: "Server identity" },
+        asked: { show: "This installation" },
       },
   ];
   return all.flatMap(doing);

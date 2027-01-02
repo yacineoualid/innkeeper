@@ -68,7 +68,7 @@ describe("the end of an account", () => {
     await expectAccessible();
     expect(list.getAllByRole("listitem")).toHaveLength(6);
     for (const [name, href] of [
-      ["Staff and roles", "/console/staff"],
+      ["Staff", "/console/staff"],
       ["What you have", "/panel/products"],
       ["remove them", "/panel"],
       ["Bills", "/panel/bills"],

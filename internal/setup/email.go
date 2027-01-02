@@ -56,7 +56,7 @@ func (s *Service) emailChecks(ctx context.Context, a *setupv1.SetupAnswers, d *s
 			Id:      "rdns",
 			Result:  warning,
 			Message: "There is no public address to check reverse DNS for.",
-			Fix:     "Enter the server's public address in Server identity.",
+			Fix:     "Enter the server's public address in the settings.",
 		})
 	}
 	for _, ip := range addrs {

@@ -267,7 +267,9 @@ describe("a reseller who sells", () => {
     expect(within(must).getByText(/That is up to your host: ask them\./)).toBeVisible();
     expect(within(must).getByRole("link", { name: "Name and look" })).toBeVisible();
     expect(await screen.findByText("Enter one below.", { exact: false })).toBeVisible();
-    expect(await screen.findByRole("button", { name: "Use a domain of yours" })).toBeVisible();
+    expect(
+      await screen.findByRole("button", { name: "Use a domain of yours… New sites" }),
+    ).toBeVisible();
     await waitFor(() => expect(asked).toContain("getNewSiteDomain f1"));
     await expectAccessible(container);
   });

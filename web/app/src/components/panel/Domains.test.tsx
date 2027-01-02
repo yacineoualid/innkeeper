@@ -276,7 +276,7 @@ describe("Domains", () => {
     expect(await screen.findByText(/There are no name servers yet/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "settings" })).toHaveAttribute(
       "href",
-      "/console/settings",
+      "/console/settings#installation",
     );
     expect(screen.queryByRole("button", { name: /Add a domain/ })).not.toBeInTheDocument();
   });

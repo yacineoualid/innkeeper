@@ -1,82 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { createClient } from "@connectrpc/connect";
-import { useQuery, useTransport } from "@connectrpc/connect-query";
+import { useTransport } from "@connectrpc/connect-query";
 import { type Ai, type AiDraftNumbers, AiProvider, AiService } from "@innkeeper/api";
-import {
-  Button,
-  Card,
-  Checkbox,
-  Field,
-  Notice,
-  PrimaryButton,
-  Switch,
-  TextArea,
-} from "@innkeeper/ui";
+import { Button, Checkbox, Field, Notice, PrimaryButton, Switch, TextArea } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
-import { amountText, dollars, parseAmount, providerName } from "../../lib/ai.ts";
+import { amountText, parseAmount, providerName } from "../../lib/ai.ts";
 import { errorMessage } from "../../lib/errors.ts";
-import { formatTime } from "../../lib/format.ts";
+import { settingNames } from "../../lib/settings.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
-
-/** What the model may do for customers (ADR-0056). Nothing without a provider. */
-export function AiUsesCard({ canManage }: { canManage: boolean }) {
-  const ai = useQuery(AiService.method.getAi).data?.ai;
-  const [editing, setEditing] = useState(false);
-  if (!ai || ai.provider === AiProvider.NONE || ai.provider === AiProvider.UNSPECIFIED) return null;
-  return (
-    <Card title="AI for your customers">
-      {editing ? (
-        <Edit ai={ai} done={() => setEditing(false)} />
-      ) : (
-        <div className="flex flex-col gap-3">
-          <Summary ai={ai} />
-          {canManage && (
-            <div>
-              <Button onClick={() => setEditing(true)} aria-label="Change what the AI may do">
-                Change
-              </Button>
-            </div>
-          )}
-        </div>
-      )}
-    </Card>
-  );
-}
-
-function Summary({ ai }: { ai: Ai }) {
-  const uses = ai.uses;
-  if (!uses?.atDesk && !uses?.firstLook && !uses?.shopNames)
-    return (
-      <p className="text-sm">
-        It is off. A language model can draft answers to tickets, for a person to read and send, and
-        say in a line what each new ticket is about.
-      </p>
-    );
-  const own = ai.provider === AiProvider.OPENAI_COMPATIBLE;
-  return (
-    <div className="flex flex-col gap-2 text-sm">
-      {uses.atDesk && <p>It drafts answers to tickets. A person reads, changes and sends them.</p>}
-      {uses.firstLook && <p>It reads each new ticket, and says in a line what it is about.</p>}
-      {uses.shopNames && <p>It thinks of names for a domain, for visitors of your shop.</p>}
-      {(uses.firstLook || uses.shopNames) && !own && (
-        <p>
-          What it does by itself has cost {dollars(ai.spentByItself)} of {dollars(uses.ownShare)}{" "}
-          this month.
-        </p>
-      )}
-      {uses.allowedBy && uses.allowedAt && (
-        <p className="text-fg-muted">
-          {uses.allowedBy} confirmed on {formatTime(uses.allowedAt)} that tickets may go to{" "}
-          {providerName(ai.provider)}.
-        </p>
-      )}
-      {uses.atDesk && <p>{numbers(ai.drafts)}</p>}
-    </div>
-  );
-}
 
 /** What became of the drafts, as a sentence. */
 export function numbers(d: AiDraftNumbers | undefined): string {
@@ -86,7 +20,8 @@ export function numbers(d: AiDraftNumbers | undefined): string {
   return `Of ${all} ${all === 1 ? "draft" : "drafts"} since the beginning of the month before last, ${d.asItWas} went out as they were, ${d.changedALittle} with small changes and ${d.changedALot} with large ones. ${d.notUsed} were not used.`;
 }
 
-function Edit({ ai, done }: { ai: Ai; done: () => void }) {
+/** What the model may do for customers (ADR-0056). */
+export function AiUsesForm({ ai, done }: { ai: Ai; done: () => void }) {
   const transport = useTransport();
   const queries = useQueryClient();
   const stepUp = useStepUp();
@@ -134,7 +69,7 @@ function Edit({ ai, done }: { ai: Ai; done: () => void }) {
     }
   }
   return (
-    <form aria-label="AI for your customers" onSubmit={save} className="flex flex-col gap-4">
+    <form aria-label={settingNames.uses[0]} onSubmit={save} className="flex flex-col gap-4">
       <Switch
         label="Draft answers to tickets"
         hint="Whoever answers a ticket has a button for it. A person reads each draft, and sends it. The model sees what the customer could see in their own panel, and nothing of others."
@@ -208,11 +143,11 @@ function Edit({ ai, done }: { ai: Ai; done: () => void }) {
         />
       )}
       {error && <Notice tone="danger">{error}</Notice>}
-      <div className="flex gap-3">
-        <PrimaryButton busy={busy}>Save</PrimaryButton>
+      <div className="flex justify-end gap-2">
         <Button onClick={done} disabled={busy}>
           Cancel
         </Button>
+        <PrimaryButton busy={busy}>Save</PrimaryButton>
       </div>
     </form>
   );

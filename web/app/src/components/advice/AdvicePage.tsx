@@ -23,6 +23,7 @@ import { useState } from "react";
 import { describeGrade, howAdviceIs, inOrder, isOf, type Of, wayTo } from "../../lib/advice.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatDate, formatTime } from "../../lib/format.ts";
+import { linkOf } from "../../lib/needs.ts";
 import { About } from "./AdviceCard.tsx";
 
 /** So many are shown at first, and with each more. */
@@ -292,7 +293,11 @@ function One({
       {(a.link || onPutAway) && (
         <div className="flex flex-wrap gap-2 pt-1">
           {a.link && (
-            <Link to={a.link} aria-label={`${wayTo(a)}: ${a.title}`} className={buttonClasses()}>
+            <Link
+              {...linkOf(a.link)}
+              aria-label={`${wayTo(a)}: ${a.title}`}
+              className={buttonClasses()}
+            >
               {wayTo(a)}
             </Link>
           )}

@@ -287,8 +287,8 @@ export function FindOrDo({
     if (/^https?:/.test(e.to)) window.open(e.to, "_blank", "noopener");
     else if (e.to.startsWith("/store/")) location.assign(e.to);
     else {
-      const { to, search } = linkOf(e.to);
-      void navigate({ to, search, state: e.asked ? { asked: e.asked } : undefined });
+      const { to, search, hash } = linkOf(e.to);
+      void navigate({ to, search, hash, state: e.asked ? { asked: e.asked } : undefined });
     }
     if (memory) keepOpened(memory.user, memory.side, e);
     close();

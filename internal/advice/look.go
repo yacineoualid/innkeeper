@@ -103,18 +103,18 @@ func (s *Service) innkeeper(ctx context.Context, q *db.Queries) (seen, error) {
 	case !place.There:
 		out.advice = append(out.advice, &advicev1.Advice{
 			Id: "backups-none", Grade: now, Title: "Nothing is backed up",
-			Why: "If the disk breaks, or somebody deletes the wrong thing, it is gone for good.", What: "Choose a place for backups in the settings. A bucket at another provider is best.", Link: settings,
+			Why: "If the disk breaks, or somebody deletes the wrong thing, it is gone for good.", What: "Choose a place for backups in the settings. A bucket at another provider is best.", Link: settings + "#backups",
 		})
 	case place.SameDisk:
 		out.advice = append(out.advice, &advicev1.Advice{
 			Id: "backups-here", Grade: soon, Title: "Backups are on the same disk as the projects",
-			Why: "They help if somebody deletes the wrong thing. If the disk breaks, or somebody breaks into the server, they are gone with it.", What: "Choose a bucket at another provider in the settings.", Link: settings,
+			Why: "They help if somebody deletes the wrong thing. If the disk breaks, or somebody breaks into the server, they are gone with it.", What: "Choose a bucket at another provider in the settings.", Link: settings + "#backups",
 		})
 	case place.OnServer:
 		out.advice = append(out.advice, &advicev1.Advice{
 			Id: "backups-here", Grade: better, Title: "Backups are in a folder of the server",
 			Why:  "If that is a disk elsewhere, all is well. If it is in the same machine, whoever breaks into the server can delete them, and a fire takes both.",
-			What: "Choose a bucket at another provider in the settings, or put this entry away if the folder is on another machine.", Link: settings,
+			What: "Choose a bucket at another provider in the settings, or put this entry away if the folder is on another machine.", Link: settings + "#backups",
 		})
 	default:
 		out.fine("Backups go to another place than the projects")
@@ -127,7 +127,7 @@ func (s *Service) innkeeper(ctx context.Context, q *db.Queries) (seen, error) {
 		if err == nil && key.KitAt == nil {
 			out.advice = append(out.advice, &advicev1.Advice{
 				Id: "recovery-kit", Grade: soon, Title: "Nobody has the recovery kit",
-				Why: "The backups are encrypted. Without the kit, nobody can read them once this server is lost.", What: "Download the kit in the settings, and keep it somewhere that is not this server.", Link: settings,
+				Why: "The backups are encrypted. Without the kit, nobody can read them once this server is lost.", What: "Download the kit in the settings, and keep it somewhere that is not this server.", Link: settings + "#backups",
 			})
 		} else if err == nil {
 			out.fine("Somebody has the recovery kit")
@@ -141,7 +141,7 @@ func (s *Service) innkeeper(ctx context.Context, q *db.Queries) (seen, error) {
 	if !emails {
 		out.advice = append(out.advice, &advicev1.Advice{
 			Id: "emails-none", Grade: soon, Title: "Alerts reach nobody",
-			Why: "Innkeeper sees when a disk fills up, a site is down or a backup fails, and has no way to write to you.", What: "Enter a relay for emails in the settings.", Link: settings,
+			Why: "Innkeeper sees when a disk fills up, a site is down or a backup fails, and has no way to write to you.", What: "Enter a relay for emails in the settings.", Link: settings + "#email",
 		})
 	} else {
 		out.fine("Innkeeper can write to you")
@@ -167,7 +167,7 @@ func (s *Service) innkeeper(ctx context.Context, q *db.Queries) (seen, error) {
 	if watchdog == "" {
 		out.advice = append(out.advice, &advicev1.Advice{
 			Id: "watchdog-none", Grade: better, Title: "Nobody hears when the whole server is down",
-			Why: "A server that is off cannot write an email.", What: "Take a free service that expects a call every few minutes, and enter its address in the settings.", Link: settings,
+			Why: "A server that is off cannot write an email.", What: "Take a free service that expects a call every few minutes, and enter its address in the settings.", Link: settings + "#email",
 		})
 	} else {
 		out.fine("Somebody hears when the whole server is down")

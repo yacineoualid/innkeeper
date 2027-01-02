@@ -170,10 +170,10 @@ export function Domains({
             <>
               There are no name servers yet. Give this installation's name servers their names in
               the{" "}
-              <Link to="/console/settings" className={plain}>
+              <Link to="/console/settings" hash="installation" className={plain}>
                 settings
               </Link>
-              , under Server identity. Then domains can have their DNS here.
+              . Then domains can have their DNS here.
             </>
           ) : (
             "Your host has no name servers, so the DNS of your domains stays where it is."

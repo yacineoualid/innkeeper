@@ -51,7 +51,7 @@ var (
 	errNoZoneVersion = connect.NewError(connect.CodeNotFound, "this version of the zone is not kept any more")
 	errZoneMoved     = connect.NewError(connect.CodeAborted, "somebody else changed this zone meanwhile: look at it again, then make your changes")
 	errNoNameServers = connect.NewError(connect.CodeFailedPrecondition,
-		"this installation has no name servers yet: their names are entered in Settings, under Server identity")
+		"this installation has no name servers yet: their names are entered in Settings, at “Name servers”")
 	errLeadsHere = connect.NewError(connect.CodeFailedPrecondition,
 		"this domain leads here already, and was not yours here before. Ask your host to add it: they can see that it is yours")
 )

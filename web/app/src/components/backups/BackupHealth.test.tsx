@@ -62,7 +62,7 @@ describe("BackupHealth", () => {
     expect(await screen.findByText(/^Nothing is backed up/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute(
       "href",
-      "/console/settings",
+      "/console/settings#backups",
     );
   });
 
@@ -132,7 +132,7 @@ describe("BackupHealth", () => {
     );
     expect(await screen.findByRole("link", { name: "Innkeeper itself" })).toHaveAttribute(
       "href",
-      "/console/settings",
+      "/console/settings#backups",
     );
     expect(await screen.findByText(/^Nobody has the recovery kit yet/)).toBeInTheDocument();
   });

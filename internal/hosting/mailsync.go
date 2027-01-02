@@ -51,7 +51,7 @@ func mailServerOf(ctx context.Context, q *db.Queries, node uuid.UUID) (host, why
 		return "", "", err
 	}
 	if host == "" {
-		return "", "the server has no host name of its own, such as host1.example.com, which mail needs: give it one in Settings, under Server identity", nil
+		return "", "the server has no host name of its own, such as host1.example.com, which mail needs: give it one in Settings, at “This server's addresses”", nil
 	}
 	return host, "", nil
 }

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { Card, Notice } from "@innkeeper/ui";
+import { Notice, PageHead, Thing, Things, thingLink } from "@innkeeper/ui";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { Webhook } from "lucide-react";
 import { CustomersPrograms, Programs } from "../../components/programs/Programs.tsx";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 import { Feature, useInstallation } from "../../lib/setup.ts";
@@ -18,13 +19,10 @@ function ProgramsPage() {
     return <Notice tone="warning">Only owners look after programs.</Notice>;
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">Programs</h1>
-        <p className="text-fg-muted">
-          Other programs of yours can work with Innkeeper, such as one for the books, or one that
-          watches. Each has a name, a key, and only what you tick.
-        </p>
-      </div>
+      <PageHead title="Programs">
+        Other programs of yours can work with Innkeeper, such as one for the books, or one that
+        watches. Each has a name, a key, and only what you tick.
+      </PageHead>
       {me && side.staff && (
         <Programs
           title="Your programs"
@@ -38,18 +36,24 @@ function ProgramsPage() {
           intro="They do with your customers what you can, as far as you tick it, and see nothing of your host's."
         />
       )}
-      {me && (
-        <Card title="What happened">
-          <p className="text-sm">
-            Programs can be told when something happens, such as a new customer or a bill that is
-            paid.{" "}
-            <Link to="/console/programs/webhooks" className="underline underline-offset-4">
-              Webhooks
-            </Link>
-          </p>
-        </Card>
-      )}
       {me && side.staff && customers && can(me, Permission.SettingsManage) && <CustomersPrograms />}
+      {me && (
+        <Things label="More about programs">
+          <Thing
+            opens
+            icon={<Webhook size={20} />}
+            quiet
+            title={
+              <Link to="/console/programs/webhooks" className={thingLink}>
+                Webhooks
+              </Link>
+            }
+          >
+            Programs can be told when something happens, such as a new customer or a bill that is
+            paid.
+          </Thing>
+        </Things>
+      )}
     </div>
   );
 }

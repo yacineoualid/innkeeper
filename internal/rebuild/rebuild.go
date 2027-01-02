@@ -566,7 +566,7 @@ func (c *Command) confirm(p *plan) error {
 		c.say("These are on this server, and stay as they are: %s", strings.Join(p.staying, ", "))
 		c.say("")
 	}
-	c.say("What was changed in Innkeeper after that is lost. Whoever lost their access since then has it again: look at Staff and roles.")
+	c.say("What was changed in Innkeeper after that is lost. Whoever lost their access since then has it again: look at Settings → Staff.")
 	if p.fresh {
 		c.say("What this server has of Innkeeper now, such as its administrator, is replaced.")
 		c.say("Make sure that the old server is off, and stays off: two must not use the same backups.")

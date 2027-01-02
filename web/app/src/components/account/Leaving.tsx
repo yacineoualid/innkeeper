@@ -93,7 +93,7 @@ function First({ what: w }: { what: InTheWay }) {
         <>
           You are the last owner here. Make somebody else one, under{" "}
           <Link to="/console/staff" className={link}>
-            Staff and roles
+            Staff
           </Link>
           .
         </>

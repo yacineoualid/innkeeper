@@ -76,7 +76,7 @@ export function ProgramForm({
     <form
       aria-label={program ? `Change ${program.name}` : "Make a program"}
       onSubmit={save}
-      className="flex flex-col gap-4 rounded-md border border-line p-4"
+      className="flex flex-col gap-4"
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <Field
@@ -156,13 +156,13 @@ export function ProgramForm({
         )}
       </div>
       {error && <Notice tone="danger">{error}</Notice>}
-      <div className="flex flex-wrap gap-3">
-        <PrimaryButton type="submit" busy={busy}>
-          {program ? "Save" : "Make it, with a key"}
-        </PrimaryButton>
+      <div className="flex flex-wrap justify-end gap-2">
         <Button onClick={onCancel} disabled={busy}>
           Cancel
         </Button>
+        <PrimaryButton type="submit" busy={busy}>
+          {program ? "Save" : "Make it, with a key"}
+        </PrimaryButton>
       </div>
     </form>
   );

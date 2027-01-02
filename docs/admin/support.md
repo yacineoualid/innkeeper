@@ -105,7 +105,7 @@ A language model can help whoever answers, if you turn that on ([ADR-0056](../ad
 
 ### Turn it on
 
-**Settings, AI**, **AI for your customers**, **Change**. It asks you to confirm two sentences, as what your customers write then goes to that provider:
+**Settings → What it does for your customers → Change…** It asks you to confirm two sentences, as what your customers write then goes to that provider:
 
 - that you have a **contract** with the provider about your customers' data. Most have one on their website, called *data processing addendum* or *Auftragsverarbeitungsvertrag*;
 - that your **privacy notice** says so. What belongs there, a lawyer can tell you.

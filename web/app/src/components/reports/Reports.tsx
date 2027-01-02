@@ -62,7 +62,7 @@ export function Reports() {
         {data && !data.emails && (
           <Notice tone="warning">
             There is no relay for emails in{" "}
-            <Link to="/console/settings" className="underline underline-offset-4">
+            <Link to="/console/settings" hash="email" className="underline underline-offset-4">
               Settings
             </Link>
             , so nobody hears of a report or of a decision. The law in the EU wants that whoever

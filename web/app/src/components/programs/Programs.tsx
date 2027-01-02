@@ -8,13 +8,26 @@ import {
   type ProgramOfOthers,
   ProgramService,
 } from "@innkeeper/api";
-import { Badge, Button, Card, Notice, SelectField, Switch } from "@innkeeper/ui";
+import {
+  Badge,
+  Button,
+  Dialog,
+  Menu,
+  MenuItem,
+  Notice,
+  Rule,
+  Rules,
+  SelectField,
+  Skeleton,
+  Switch,
+} from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
-import { KeyRound } from "lucide-react";
-import { useState } from "react";
+import { ChevronDown, KeyRound } from "lucide-react";
+import { useId, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { soldElsewhere, troubles, whatItMay } from "../../lib/programs.ts";
+import { useSide } from "../../lib/side.tsx";
 import { useAction } from "../domains/useAction.ts";
 import { CopyField } from "../panel/CopyField.tsx";
 import { lifeOf, lives, ProgramForm } from "./ProgramForm.tsx";
@@ -50,109 +63,131 @@ export function Programs({
     resellerId,
   });
   const ofOthers = customerId !== "" || resellerId !== "";
+  const { staff } = useSide();
+  const heading = useId();
   const { busy, error: failed, run } = useAction(refetch);
   const [making, setMaking] = useState(false);
   const [made, setMade] = useState<Made>();
+  const off = !!data && ofOthers && !data.customersCan;
   return (
-    <Card title={title}>
-      <div className="flex flex-col gap-4">
-        <p className="text-sm text-fg-muted">
-          {intro}{" "}
-          <Link
-            to={own ? "/panel/programs/interface" : "/console/programs/interface"}
-            className="underline underline-offset-4"
-          >
-            What programs can call
-          </Link>
-        </p>
-        {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
-        {isPending && <p className="text-fg-muted">Loading…</p>}
-        {made && <NewKey made={made} url={data?.url ?? ""} onDone={() => setMade(undefined)} />}
-        {data && data.programs.length === 0 && !making && (
-          <p className="text-fg-muted">There is none yet.</p>
-        )}
-        {data && data.programs.length > 0 && (
-          <ul aria-label={title} className="divide-y divide-line rounded-md border border-line">
-            {data.programs.map((p) => (
-              <Item
-                key={p.id}
-                program={p}
-                data={data}
-                ofOthers={ofOthers}
-                onChange={refetch}
-                onMade={setMade}
-              />
-            ))}
-          </ul>
-        )}
-        {data && ofOthers && !data.customersCan ? (
-          <Notice tone="info">
-            {data.programs.length > 0
-              ? "Your host has turned off programs for its customers. Those that are here do nothing."
-              : "Your host has turned off programs for its customers."}
-          </Notice>
-        ) : (
-          data &&
-          (making ? (
-            <ProgramForm
-              data={data}
-              busy={busy !== ""}
-              error={failed}
-              onCancel={() => setMaking(false)}
-              onSave={(w) =>
-                void run("make", async () => {
-                  const res = await createClient(ProgramService, transport).createProgram({
-                    customerId,
-                    resellerId,
-                    name: w.name,
-                    projectId: w.projectId,
-                    may: w.may,
-                    onlyFrom: w.onlyFrom,
-                    keyLife: lifeOf(w.life),
-                  });
-                  setMade({ program: res.program?.name ?? w.name, key: res.key });
-                }).then((ok) => ok && setMaking(false))
-              }
-            />
-          ) : (
-            <div>
-              <Button
-                disabled={data.programs.length >= data.most}
-                onClick={() => {
-                  setMade(undefined);
-                  setMaking(true);
-                }}
-              >
-                <KeyRound aria-hidden size={14} />
-                Make a program…
-              </Button>
-            </div>
-          ))
+    <section aria-labelledby={heading} className="flex flex-col gap-2.5">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="max-w-2xl min-w-0">
+          <h2 id={heading} className="text-xl font-semibold [overflow-wrap:anywhere]">
+            {title}
+          </h2>
+          <p className="text-sm text-fg-muted">
+            {intro}{" "}
+            <Link
+              to={own ? "/panel/programs/interface" : "/console/programs/interface"}
+              className="underline underline-offset-4"
+            >
+              What programs can call
+            </Link>
+          </p>
+        </div>
+        {data && !off && (
+          <Button disabled={data.programs.length >= data.most} onClick={() => setMaking(true)}>
+            <KeyRound aria-hidden size={14} />
+            Make a program…
+          </Button>
         )}
       </div>
-    </Card>
+      {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+      {isPending && <Skeleton className="h-20" />}
+      {off && (
+        <Notice tone="info">
+          {staff && !own ? "You have" : "Your host has"} turned off programs for{" "}
+          {staff && !own ? "your" : "its"} customers.
+          {data.programs.length > 0 && " Those that are here do nothing."}
+        </Notice>
+      )}
+      {data && !off && data.programs.length === 0 && (
+        <p className="text-fg-muted">There is none yet.</p>
+      )}
+      {data && data.programs.length > 0 && (
+        <ul
+          aria-label={title}
+          className="divide-y divide-line rounded-xl border border-line bg-surface px-4 text-sm sm:px-5"
+        >
+          {data.programs.map((p) => (
+            <Item
+              key={p.id}
+              program={p}
+              data={data}
+              ofOthers={ofOthers}
+              onChange={refetch}
+              onMade={setMade}
+            />
+          ))}
+        </ul>
+      )}
+      {data && (
+        <Dialog open={making} onOpenChange={setMaking} keep title="Make a program">
+          <ProgramForm
+            data={data}
+            busy={busy !== ""}
+            error={failed}
+            onCancel={() => setMaking(false)}
+            onSave={(w) =>
+              void run("make", async () => {
+                const res = await createClient(ProgramService, transport).createProgram({
+                  customerId,
+                  resellerId,
+                  name: w.name,
+                  projectId: w.projectId,
+                  may: w.may,
+                  onlyFrom: w.onlyFrom,
+                  keyLife: lifeOf(w.life),
+                });
+                setMade({ program: res.program?.name ?? w.name, key: res.key });
+              }).then((ok) => ok && setMaking(false))
+            }
+          />
+        </Dialog>
+      )}
+      <NewKey made={made} url={data?.url ?? ""} onDone={() => setMade(undefined)} />
+    </section>
   );
 }
 
-function NewKey({ made, url, onDone }: { made: Made; url: string; onDone: () => void }) {
+/** The key of a program that was made just now, in a window that no click beside it closes. */
+function NewKey({
+  made,
+  url,
+  onDone,
+}: {
+  made: Made | undefined;
+  url: string;
+  onDone: () => void;
+}) {
   return (
-    <Notice tone="success">
-      <div className="flex flex-col gap-3">
-        <p>
-          This is the key of <strong>{made.program}</strong>. Copy it into the program now:{" "}
-          <strong>nobody can read it again</strong>, not even we. Send it to nobody by email.
-        </p>
-        <CopyField label="Key" value={made.key} />
-        <CopyField
-          label="Command to try it"
-          caption="To try it, such as with a list of the projects"
-          value={`curl '${url}/projects' -H 'Authorization: Bearer ${made.key}'`}
-        />
-        <div>
-          <Button onClick={onDone}>I have it</Button>
+    <Dialog
+      open={!!made}
+      onOpenChange={(now) => !now && onDone()}
+      keep
+      title={`The key of ${made?.program}`}
+      footer={
+        <Button variant="primary" onClick={onDone}>
+          I have it
+        </Button>
+      }
+    >
+      {made && (
+        <div className="flex flex-col gap-3 text-sm">
+          <p>
+            Copy it into the program now: <strong>nobody can read it again</strong>, not even we.
+            Send it to nobody by email.
+          </p>
+          <CopyField label="Key" value={made.key} />
+          <CopyField
+            label="Command to try it"
+            caption="To try it, such as with a list of the projects"
+            value={`curl '${url}/projects' -H 'Authorization: Bearer ${made.key}'`}
+          />
         </div>
-      </div>
-    </Notice>
+      )}
+    </Dialog>
   );
 }
 
@@ -177,33 +212,13 @@ function Item({
   const [life, setLife] = useState("365");
   const wrong = troubles(p, new Date());
   const another = p.keys.length === 0 ? "Make a key…" : "Make a second key…";
-  if (open === "change")
-    return (
-      <li className="p-3">
-        <ProgramForm
-          data={data}
-          program={p}
-          busy={busy !== ""}
-          error={error}
-          onCancel={() => setOpen(undefined)}
-          onSave={(w) =>
-            void run("change", () =>
-              programs.changeProgram({
-                id: p.id,
-                name: w.name,
-                may: w.may,
-                onlyFrom: w.onlyFrom,
-              }),
-            ).then((ok) => ok && setOpen(undefined))
-          }
-        />
-      </li>
-    );
+  const sellsHere = p.may.some((m) => m.area === soldElsewhere);
+  const close = () => setOpen(undefined);
   return (
-    <li className="flex flex-col gap-3 p-3">
+    <li className="flex flex-col gap-3 py-4">
       <div className="flex flex-wrap items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-2 font-medium break-words">
+        <div className="min-w-0 flex-1 basis-64">
+          <p className="flex flex-wrap items-center gap-2 text-base font-medium break-words">
             {p.name}
             {p.stoppedAt && (
               <Badge tone="warning">
@@ -211,43 +226,48 @@ function Item({
               </Badge>
             )}
           </p>
-          <p className="text-sm">{whatItMay(p.may, data.areas)}</p>
-          <p className="text-xs text-fg-muted">
+          <p>{whatItMay(p.may, data.areas)}</p>
+          <p className="text-fg-muted">
             {p.projectId && `Only the project ${p.projectName || "that is gone"} · `}
             {p.onlyFrom.length > 0 && `Only from ${p.onlyFrom.join(", ")} · `}
             Made by {p.madeBy || "somebody who is gone"} on {formatTime(p.madeAt)}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {p.may.some((m) => m.area === soldElsewhere) && (
-            <Button
-              aria-expanded={sells}
-              aria-label={`What it sells: ${p.name}`}
-              onClick={() => setSells(!sells)}
-            >
-              What it sells
-            </Button>
-          )}
           <Button aria-label={`Change…: ${p.name}`} onClick={() => setOpen("change")}>
             Change…
           </Button>
-          <Button
-            busy={busy === "stop"}
-            disabled={busy !== ""}
-            aria-label={`${p.stoppedAt ? "Let it go on" : "Stop it"}: ${p.name}`}
-            onClick={() =>
-              void run("stop", () =>
-                p.stoppedAt
-                  ? programs.letProgramGoOn({ id: p.id })
-                  : programs.stopProgram({ id: p.id }),
-              )
+          <Menu
+            align="end"
+            trigger={
+              <Button busy={busy === "stop"} aria-label={`More for ${p.name}`}>
+                More
+                <ChevronDown aria-hidden size={14} />
+              </Button>
             }
           >
-            {p.stoppedAt ? "Let it go on" : "Stop it"}
-          </Button>
-          <Button aria-label={`Remove…: ${p.name}`} onClick={() => setOpen("remove")}>
-            Remove…
-          </Button>
+            {sellsHere && (
+              <MenuItem onSelect={() => setSells(!sells)}>
+                {sells ? "Put away what it sells" : "What it sells"}
+              </MenuItem>
+            )}
+            {p.keys.length < 2 && <MenuItem onSelect={() => setOpen("key")}>{another}</MenuItem>}
+            <MenuItem
+              disabled={busy !== ""}
+              onSelect={() =>
+                void run("stop", () =>
+                  p.stoppedAt
+                    ? programs.letProgramGoOn({ id: p.id })
+                    : programs.stopProgram({ id: p.id }),
+                )
+              }
+            >
+              {p.stoppedAt ? "Let it go on" : "Stop it"}
+            </MenuItem>
+            <MenuItem danger onSelect={() => setOpen("remove")}>
+              Remove…
+            </MenuItem>
+          </Menu>
         </div>
       </div>
       {wrong.length > 0 && (
@@ -271,15 +291,55 @@ function Item({
           ))}
         </ul>
       )}
-      {open !== "key" && open !== "remove" && p.keys.length < 2 && (
-        <div>
-          <Button size="sm" aria-label={`${another}: ${p.name}`} onClick={() => setOpen("key")}>
-            {another}
-          </Button>
-        </div>
-      )}
-      {open === "key" && (
-        <div className="flex flex-wrap items-end gap-3">
+      {error && !open && <Notice tone="danger">{error}</Notice>}
+      <Dialog open={open === "change"} onOpenChange={close} keep title={`Change ${p.name}`}>
+        <ProgramForm
+          data={data}
+          program={p}
+          busy={busy !== ""}
+          error={error}
+          onCancel={close}
+          onSave={(w) =>
+            void run("change", () =>
+              programs.changeProgram({
+                id: p.id,
+                name: w.name,
+                may: w.may,
+                onlyFrom: w.onlyFrom,
+              }),
+            ).then((ok) => ok && close())
+          }
+        />
+      </Dialog>
+      <Dialog
+        open={open === "key"}
+        onOpenChange={close}
+        title={`${p.keys.length === 0 ? "A key" : "A second key"} for ${p.name}`}
+        description={
+          p.keys.length === 0
+            ? undefined
+            : "Both are good, until you end one of them. So you can change it in the program without a gap."
+        }
+        footer={
+          <>
+            <Button onClick={close}>Cancel</Button>
+            <Button
+              variant="primary"
+              busy={busy === "key"}
+              disabled={busy !== ""}
+              onClick={() =>
+                void run("key", async () => {
+                  const res = await programs.addKey({ id: p.id, keyLife: lifeOf(life) });
+                  onMade({ program: p.name, key: res.key });
+                }).then((ok) => ok && close())
+              }
+            >
+              Make the key
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-4">
           <SelectField
             label="The new key is good for"
             value={life}
@@ -291,44 +351,29 @@ function Item({
               </option>
             ))}
           </SelectField>
-          <Button
-            variant="primary"
-            busy={busy === "key"}
-            disabled={busy !== ""}
-            onClick={() =>
-              void run("key", async () => {
-                const res = await programs.addKey({ id: p.id, keyLife: lifeOf(life) });
-                onMade({ program: p.name, key: res.key });
-              }).then((ok) => ok && setOpen(undefined))
-            }
-          >
-            Make the key
-          </Button>
-          <Button onClick={() => setOpen(undefined)}>Cancel</Button>
+          {error && <Notice tone="danger">{error}</Notice>}
         </div>
-      )}
-      {error && <Notice tone="danger">{error}</Notice>}
-      {open === "remove" && (
-        <Notice tone="warning">
-          <div className="flex flex-col gap-3">
-            <p>
-              Its keys end at once, and for good. The audit log keeps what it did.
-              {p.may.some((m) => m.area === soldElsewhere) &&
-                " The projects that it sells stay as they are, and you look after them again."}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="danger"
-                busy={busy === "remove"}
-                onClick={() => void run("remove", () => programs.removeProgram({ id: p.id }))}
-              >
-                Remove {p.name}
-              </Button>
-              <Button onClick={() => setOpen(undefined)}>Keep it</Button>
-            </div>
-          </div>
-        </Notice>
-      )}
+      </Dialog>
+      <Dialog
+        open={open === "remove"}
+        onOpenChange={close}
+        title={`Remove ${p.name}`}
+        description={`Its keys end at once, and for good. The log keeps what it did.${sellsHere ? " The projects that it sells stay as they are, and you look after them again." : ""}`}
+        footer={
+          <>
+            <Button onClick={close}>Keep it</Button>
+            <Button
+              variant="danger"
+              busy={busy === "remove"}
+              onClick={() => void run("remove", () => programs.removeProgram({ id: p.id }))}
+            >
+              Remove {p.name}
+            </Button>
+          </>
+        }
+      >
+        {error && <Notice tone="danger">{error}</Notice>}
+      </Dialog>
     </li>
   );
 }
@@ -375,21 +420,29 @@ export function CustomersPrograms() {
   const { busy, error, run } = useAction(refetch);
   if (!data) return null;
   return (
-    <Card title="Programs of your customers">
-      <div className="flex flex-col gap-3">
-        <Switch
-          label="Your customers can make programs, too"
-          hint="Their owners do, for their own projects and bills and nothing else, and resellers for what they look after. You see and stop them on the customer's page. Turned off, those that they have do nothing."
-          checked={data.customersCan}
-          disabled={busy !== ""}
-          onChange={(can) =>
-            void run("set", () =>
-              createClient(ProgramService, transport).setCustomersPrograms({ can }),
-            )
-          }
-        />
-        {error && <Notice tone="danger">{error}</Notice>}
-      </div>
-    </Card>
+    <Rules label="Programs of your customers">
+      <Rule
+        name="Programs of your customers"
+        holds={data.customersCan ? "They can make some, too" : "They cannot make any"}
+        action={
+          <Switch
+            label="Your customers can make programs, too"
+            hideLabel
+            checked={data.customersCan}
+            disabled={busy !== ""}
+            onChange={(can) =>
+              void run("set", () =>
+                createClient(ProgramService, transport).setCustomersPrograms({ can }),
+              )
+            }
+          />
+        }
+        below={error && <Notice tone="danger">{error}</Notice>}
+      >
+        {data.customersCan
+          ? "Their owners do, for their own projects and bills and nothing else, and resellers for what they look after. You see and stop them on the customer's page."
+          : "Those that they have do nothing."}
+      </Rule>
+    </Rules>
   );
 }

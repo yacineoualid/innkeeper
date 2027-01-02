@@ -242,11 +242,11 @@ export function consoleNav(
       undefined,
       several("Settings", Settings, [
         may(Permission.SettingsRead) && {
-          label: "General",
+          label: "Settings",
           alone: "Settings",
           to: "/console/settings",
         },
-        may(Permission.StaffRead) && { label: "Staff and roles", to: "/console/staff" },
+        may(Permission.StaffRead) && { label: "Staff", to: "/console/staff" },
         customers && may(Permission.BrandsManage) && { label: "Brands", to: "/console/brands" },
         may(Permission.StaffManage) && { label: "Programs", to: "/console/programs" },
         may(Permission.AuditRead) && { label: "What happened", to: "/console/audit" },

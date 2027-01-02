@@ -18,7 +18,7 @@ import { errorMessage } from "../../lib/errors.ts";
 import { guestMayDo, mayDo } from "../../lib/people.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
-import { InvitationLink } from "../staff/Invitations.tsx";
+import { InvitationLink } from "../staff/InvitationLink.tsx";
 import type { Place } from "./People.tsx";
 
 /** Stands for a guest among the roles: they get into one project, and into nothing else. */

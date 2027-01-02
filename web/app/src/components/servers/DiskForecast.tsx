@@ -215,7 +215,7 @@ function Helps({
       what: "Keep the backups somewhere else",
       why: `They take ${formatBytes(f.backupsBytes)} on this disk, and would be lost together with it.`,
       do: can(me, Permission.SettingsManage) && (
-        <Link to="/console/settings" className={button}>
+        <Link to="/console/settings" hash="backups" className={button}>
           Choose a place
         </Link>
       ),

@@ -12,12 +12,14 @@ import {
   type ReadDeskAiResponseSchema,
   type SetAiUsesRequest,
 } from "@innkeeper/api";
+import { Rules } from "@innkeeper/ui";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { StepUpProvider } from "../StepUp.tsx";
+import { Uses } from "../setup/rules/Ai.tsx";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
-import { AiUsesCard, numbers } from "./AiUsesCard.tsx";
+import { numbers } from "./AiUses.tsx";
 import { useDraft } from "./Draft.tsx";
 
 type Part = MessageInitShape<typeof DraftAnswerResponseSchema>["part"];
@@ -218,14 +220,16 @@ function renderUses(ai: MessageInitShape<typeof AiSchema>, canManage = true) {
   });
   const shown = renderWithApi(
     <StepUpProvider>
-      <AiUsesCard canManage={canManage} />
+      <Rules label="AI">
+        <Uses canManage={canManage} />
+      </Rules>
     </StepUpProvider>,
     transport,
   );
   return { sent, ...shown };
 }
 
-describe("AiUsesCard", () => {
+describe("what it does for customers, in the settings", () => {
   const ai: MessageInitShape<typeof AiSchema> = {
     provider: AiProvider.MISTRAL,
     ready: true,
@@ -235,7 +239,9 @@ describe("AiUsesCard", () => {
 
   it("turns on nothing for customers before both sentences are confirmed", async () => {
     const { sent, container } = renderUses(ai);
-    fireEvent.click(await screen.findByRole("button", { name: "Change what the AI may do" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Change… What it does for your customers" }),
+    );
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("switch", { name: "Draft answers to tickets" }));
     const contract = screen.getByRole("checkbox", { name: /contract with Mistral/ });
@@ -261,7 +267,9 @@ describe("AiUsesCard", () => {
 
   it("reads new tickets with a share of the budget, once both sentences are confirmed", async () => {
     const { sent } = renderUses(off);
-    fireEvent.click(await screen.findByRole("button", { name: "Change what the AI may do" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Change… What it does for your customers" }),
+    );
     expect(screen.queryByLabelText(/spend by itself/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("switch", { name: "Read each new ticket" }));
     for (const box of screen.getAllByRole("checkbox")) fireEvent.click(box);
@@ -281,7 +289,9 @@ describe("AiUsesCard", () => {
 
   it("asks for no confirmation for names in the shop, which have no customers in them", async () => {
     const { sent } = renderUses(off);
-    fireEvent.click(await screen.findByRole("button", { name: "Change what the AI may do" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Change… What it does for your customers" }),
+    );
     fireEvent.click(screen.getByRole("switch", { name: /names for a domain/ }));
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.getByLabelText(/spend by itself/)).toHaveValue("3");
@@ -297,7 +307,9 @@ describe("AiUsesCard", () => {
     });
     expect(await screen.findByText(/Ada confirmed on .* may go to Mistral/)).toBeInTheDocument();
     expect(screen.getByText(/Of 10 drafts .* 4 went out as they were/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Change what the AI may do" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Change… What it does for your customers" }),
+    );
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("switch", { name: "Draft answers to tickets" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -305,13 +317,9 @@ describe("AiUsesCard", () => {
     expect(numbers(undefined)).toMatch(/no drafts yet/);
   });
 
-  it("is not there without a provider, and only to read for others", async () => {
-    const none = renderUses({ provider: AiProvider.NONE });
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(none.container).toHaveTextContent("");
-    none.unmount();
+  it("is only to read for others", async () => {
     renderUses(off, false);
-    expect(await screen.findByText(/It is off/)).toBeInTheDocument();
+    expect(await screen.findByText("Nothing")).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });
