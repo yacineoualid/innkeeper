@@ -158,6 +158,84 @@ message WordPress {
   // Of a copy of another site: what is held back in it. Not set if its own code
   // does not run, or for a site that is no copy.
   WordPressHeld held = 10;
+  // The known holes in WordPress itself; not set if there are none (ADR-0089).
+  WordPressHoles holes = 11;
+  // When the list of holes was made by which this is known. Not set if there is none: then nobody knows of any.
+  google.protobuf.Timestamp holes_known_at = 12;
+}
+
+// WordPressHoles are the known holes in the version of something that a site has.
+message WordPressHoles {
+  // How urgent the worst of them is.
+  WordPressHoleGrade grade = 1;
+  // The worst first.
+  repeated WordPressHole holes = 2;
+  // The newer version that there is closes all of them.
+  bool update_closes = 3;
+}
+
+// WordPressHole is one that is in the public CVE list.
+message WordPressHole {
+  // Its number, such as "CVE-2026-48888". Empty if WordPress.org alone knows of it.
+  string cve = 1;
+  WordPressHoleGrade grade = 2;
+  WordPressHoleUser who = 3;
+  // Somebody with more rights has to open a page or a link for it.
+  bool click = 4;
+  WordPressHoleUse what = 5;
+  // How bad it is, from 0 to 10, as those who found it say; 0 if they do not.
+  double points = 6;
+  // It is known that somebody breaks into sites by it.
+  bool used = 7;
+}
+
+// WordPressHoleGrade is how urgent a hole is for a site.
+enum WordPressHoleGrade {
+  WORD_PRESS_HOLE_GRADE_UNSPECIFIED = 0;
+  // Only administrators can use it, or it does little, or the plugin is turned off.
+  WORD_PRESS_HOLE_GRADE_BETTER = 1;
+  // It needs an account, or a click of somebody's.
+  WORD_PRESS_HOLE_GRADE_SOON = 2;
+  // Anybody can use it, and it is bad; or it is being used.
+  WORD_PRESS_HOLE_GRADE_NOW = 3;
+}
+
+// WordPressHoleUser is who can use a hole.
+enum WordPressHoleUser {
+  // Nobody says.
+  WORD_PRESS_HOLE_USER_UNSPECIFIED = 0;
+  WORD_PRESS_HOLE_USER_ANYONE = 1;
+  // With any account, such as a customer of a shop.
+  WORD_PRESS_HOLE_USER_ACCOUNT = 2;
+  // Who may write in the site.
+  WORD_PRESS_HOLE_USER_WRITER = 3;
+  // With an account, and nobody says which kind.
+  WORD_PRESS_HOLE_USER_LOGIN = 4;
+  WORD_PRESS_HOLE_USER_ADMINISTRATOR = 5;
+}
+
+// WordPressHoleUse is what they can do with it.
+enum WordPressHoleUse {
+  // Nobody says.
+  WORD_PRESS_HOLE_USE_UNSPECIFIED = 0;
+  // Run programs of their own.
+  WORD_PRESS_HOLE_USE_RUNS = 1;
+  // Get in as somebody else, or get more rights.
+  WORD_PRESS_HOLE_USE_TAKES = 2;
+  WORD_PRESS_HOLE_USE_DATABASE = 3;
+  WORD_PRESS_HOLE_USE_FILES = 4;
+  // Put scripts into pages.
+  WORD_PRESS_HOLE_USE_SCRIPTS = 5;
+  // Do what only others may.
+  WORD_PRESS_HOLE_USE_RIGHTS = 6;
+  // See what is not for them.
+  WORD_PRESS_HOLE_USE_SEES = 7;
+  // Have somebody who is signed in do something unawares.
+  WORD_PRESS_HOLE_USE_TRICKS = 8;
+  // Have the server ask others for them.
+  WORD_PRESS_HOLE_USE_CALLS = 9;
+  // Lead visitors elsewhere.
+  WORD_PRESS_HOLE_USE_LEADS = 10;
 }
 
 // WordPressHeld is what a copy does not do (ADR-0087).
@@ -180,6 +258,8 @@ message WordPressExtension {
   // The newest version, if it can be updated.
   string new_version = 4;
   bool active = 5;
+  // The known holes in this version; not set if there are none.
+  WordPressHoles holes = 6;
 }
 
 message WordPressAdministrator {

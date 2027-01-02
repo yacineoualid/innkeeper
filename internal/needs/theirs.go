@@ -5,6 +5,7 @@ package needs
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -106,7 +107,7 @@ func (s *Service) customers(ctx context.Context, q *db.Queries, t *theirs) ([]ne
 	var out []need
 	looks := []func(context.Context, *db.Queries, *theirs) ([]need, error){}
 	if len(t.ids) > 0 {
-		looks = append(looks, s.theirAlerts, s.theirSpace, s.theirDomainsHere, s.theirMail, s.theirSecurity, s.theirUpdates, s.theirArrivals)
+		looks = append(looks, s.theirAlerts, s.theirSpace, s.theirDomainsHere, s.theirMail, s.theirSecurity, s.theirHoles, s.theirUpdates, s.theirArrivals)
 	}
 	if len(t.firms) > 0 {
 		looks = append(looks, s.theirBills, s.theirCards, s.theirDomains)
@@ -313,6 +314,21 @@ func (s *Service) theirSecurity(ctx context.Context, _ *db.Queries, t *theirs) (
 			n.title += " in " + a.GetProjectName()
 		}
 		out = append(out, n)
+	}
+	return out, nil
+}
+
+// theirHoles are known holes in their WordPress sites: those that anybody can use, and others that an update closes (ADR-0089).
+func (s *Service) theirHoles(ctx context.Context, q *db.Queries, t *theirs) ([]need, error) {
+	rows, err := q.HolesThatNeed(ctx, db.HolesThatNeedParams{Projects: t.ids})
+	if err != nil {
+		return nil, err
+	}
+	out := holeNeeds(rows)
+	if len(t.projects) > 1 {
+		for i := range out {
+			out[i].title += " in " + rows[slices.IndexFunc(rows, func(r db.HolesThatNeedRow) bool { return "holes:"+r.SiteID.String() == out[i].id })].Project
+		}
 	}
 	return out, nil
 }

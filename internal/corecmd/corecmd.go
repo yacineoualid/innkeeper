@@ -563,7 +563,11 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 	var backupSvc *backups.Service
 	accessSvc := access.New(st, nil)
 	noticeSvc := notices.New(st, notices.Config{Keyring: keyring, Events: runner, PublicURL: o.publicURL, Brands: book, Host: reports.HostFor}, log)
-	hostingSvc := hosting.New(st, nodeSvc, runner, hosting.Config{
+	var hostingSvc *hosting.Service
+	_, _, lists := releasesAt(o.releasesURL)
+	knownHoles := keeper.New(st, keeper.Config{Address: lists, Dir: stateDir(o), Changed: func() { hostingSvc.HolesChanged() }}, log)
+	hostingSvc = hosting.New(st, nodeSvc, runner, hosting.Config{
+		Holes:   knownHoles.List,
 		Access:  accessSvc,
 		Keyring: keyring, Catalog: apps, BackedUp: backups.HasPlace, WakeBackups: func() { backupSvc.Wake() },
 		BackUpStopped: func(ctx context.Context, q *db.Queries, project uuid.UUID) error {
@@ -718,8 +722,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 	nodeSvc.OnConnect(guardSvc.Sync)
 	nodeSvc.OnSignIns(guardSvc.Record)
 	nodeSvc.OnWrongToken(func(ctx context.Context, addr netip.Addr) { guardSvc.Failed(ctx, guard.Servers, addr) })
-	api, downloads, lists := releasesAt(o.releasesURL)
-	knownHoles := keeper.New(st, keeper.Config{Address: lists, Dir: stateDir(o)}, log)
+	api, downloads, _ := releasesAt(o.releasesURL)
 	updateSvc := updates.New(st, updates.Config{
 		Version: version.Version, API: api, Downloads: downloads, PublicURL: o.publicURL,
 		Ask: nodeSvc.Ask, BackedUp: backups.HasPlace, BackUp: backupSvc.BackUpFirst, BackupEnded: backupSvc.Ended, WakeBackups: backupSvc.Wake,

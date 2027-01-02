@@ -96,7 +96,7 @@ func (h wordPressHandler) ReadWordPress(ctx context.Context, req *hostingv1.Read
 	if err != nil {
 		return nil, h.s.fail(ctx, "read the site's domains", err)
 	}
-	resp, err := h.s.nodes.Ask(ctx, st.NodeID, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_ReadWordpress{
+	resp, err := h.s.ask(ctx, st.NodeID, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_ReadWordpress{
 		ReadWordpress: &agentv1.ReadWordPressRequest{Account: st.AccountName, Site: st.Name, Refresh: req.GetRefresh()},
 	}}, nodes.MaxRequestTimeout)
 	if err := h.s.askError(ctx, "ask the server for the site's WordPress", resp, err); err != nil {
@@ -106,7 +106,11 @@ func (h wordPressHandler) ReadWordPress(ctx context.Context, req *hostingv1.Read
 	if got == nil {
 		return nil, connect.NewError(connect.CodeInternal, "the server's answer holds no WordPress")
 	}
-	return wordPressAnswer(got, hosts), nil
+	out := wordPressAnswer(got, hosts)
+	if err := h.s.addHoles(ctx, st, got, out.GetWordpress()); err != nil {
+		return nil, h.s.fail(ctx, "compare the site's WordPress with the list of known holes", err)
+	}
+	return out, nil
 }
 
 // wordPressAnswer is the agent's answer on a site's WordPress as the API's.

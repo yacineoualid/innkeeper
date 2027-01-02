@@ -4,6 +4,7 @@ package needs
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -259,4 +260,45 @@ func TestTheirAnswers(t *testing.T) {
 		h.ticket("More "+number(i), "answered", 60, lumen, id(anna), nil)
 	}
 	h.want(anna, "", "today: You have 4 answers")
+}
+
+// TestHoles has known holes in WordPress sites, for the people of the sites and for the host (ADR-0089).
+func TestHoles(t *testing.T) {
+	h := newHarness(t)
+	lumen, kern := h.customer("Café Lumen", nil), h.customer("Studio Kern", nil)
+	project, theirs := h.project("lumen", lumen), h.project("kern", kern)
+	anna, rob := h.joins("anna", lumen, "owner"), h.joins("rob", lumen, "read_only")
+	shop, host := h.site(project, "shop"), h.as(h.jonas, auth.RoleOwner)
+	part := func(site uuid.UUID, kind, folder, title string, grade int, closes bool, ago time.Duration) {
+		h.exec("INSERT INTO wordpress_sites (site_id, read_at) VALUES ($1, $2) ON CONFLICT DO NOTHING", site, h.now)
+		h.exec(`INSERT INTO wordpress_parts (site_id, kind, folder, title, version, newest, grade, holes, update_closes, open_since) VALUES ($1, $2, $3, $4, '1', '2', $5, $6, $7, $8)`,
+			site, kind, folder, title, grade, fmt.Sprintf(`[{"n": "2026-1", "v": [["", "", "2"]], "w": "anyone", "d": "database", "p": 75, "g": %d}]`, grade), closes, h.now.Add(-ago))
+	}
+	// What no update closes, and not everybody can use, waits for nobody.
+	part(shop, "plugin", "forms", "Forms", 2, false, time.Hour)
+	part(shop, "plugin", "small", "Small", 1, true, time.Hour)
+	h.want(anna, "")
+	part(shop, "theme", "meadow", "Meadow", 2, true, time.Hour)
+	h.want(anna, "", "soon: Meadow on shop has a hole")
+	h.want(host, "")
+	part(shop, "plugin", "woocommerce", "WooCommerce", 3, true, 2*time.Hour)
+	h.want(anna, "", "now: WooCommerce and one more on shop have holes")
+	h.want(rob, "")
+	h.want(host, "", "now: WooCommerce on shop has a hole that anybody can use")
+	if n := h.list(host, "")[0]; n.GetWhy() != "Anybody can read the database. Version 2 closes it." || n.GetAction() != "Close it" || !strings.HasSuffix(n.GetLink(), "/sites/shop") {
+		t.Errorf("%v", n)
+	}
+	h.exec("UPDATE wordpress_parts SET update_closes = false, gone = true WHERE folder = 'woocommerce'")
+	if n := h.list(host, "")[0]; !strings.HasSuffix(n.GetWhy(), "No update will come: WordPress.org has taken it away.") {
+		t.Errorf("%v", n)
+	}
+	// Many sites are one entry for the host.
+	for i := range 6 {
+		part(h.site(theirs, fmt.Sprintf("site%d", i)), "core", "", "", 3, true, time.Hour)
+	}
+	h.want(host, "", "now: 7 sites have a hole that anybody can use")
+	if n := h.list(host, "")[0]; n.GetLink() != "/console/wordpress" || n.GetCount() != 7 {
+		t.Errorf("%v", n)
+	}
+	h.want(anna, "", "now: WooCommerce and one more on shop have holes")
 }

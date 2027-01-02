@@ -19397,6 +19397,15 @@
       "$ref": "#/components/schemas/WordPressHeld",
       "description": "Of a copy of another site: what is held back in it. Not set if its own code does not run, or for a site that is no copy."
      },
+     "holes": {
+      "$ref": "#/components/schemas/WordPressHoles",
+      "description": "The known holes in WordPress itself; not set if there are none."
+     },
+     "holesKnownAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the list of holes was made by which this is known. Not set if there is none: then nobody knows of any."
+     },
      "home": {
       "type": "string",
       "description": "Where it says that it is, such as https://example.com."
@@ -19478,6 +19487,10 @@
      "active": {
       "type": "boolean"
      },
+     "holes": {
+      "$ref": "#/components/schemas/WordPressHoles",
+      "description": "The known holes in this version; not set if there are none."
+     },
      "name": {
       "type": "string",
       "description": "As updates name it, such as \"classic-editor\"."
@@ -19558,6 +19571,97 @@
       "items": {
        "type": "string"
       }
+     }
+    }
+   },
+   "WordPressHole": {
+    "type": "object",
+    "description": "WordPressHole is one that is in the public CVE list.",
+    "properties": {
+     "click": {
+      "type": "boolean",
+      "description": "Somebody with more rights has to open a page or a link for it."
+     },
+     "cve": {
+      "type": "string",
+      "description": "Its number, such as \"CVE-2026-48888\". Empty if WordPress.org alone knows of it."
+     },
+     "grade": {
+      "$ref": "#/components/schemas/WordPressHoleGrade"
+     },
+     "points": {
+      "type": "number",
+      "description": "How bad it is, from 0 to 10, as those who found it say; 0 if they do not."
+     },
+     "used": {
+      "type": "boolean",
+      "description": "It is known that somebody breaks into sites by it."
+     },
+     "what": {
+      "$ref": "#/components/schemas/WordPressHoleUse"
+     },
+     "who": {
+      "$ref": "#/components/schemas/WordPressHoleUser"
+     }
+    }
+   },
+   "WordPressHoleGrade": {
+    "type": "string",
+    "description": "WordPressHoleGrade is how urgent a hole is for a site.\n\n- WORD_PRESS_HOLE_GRADE_BETTER: Only administrators can use it, or it does little, or the plugin is turned off.\n- WORD_PRESS_HOLE_GRADE_SOON: It needs an account, or a click of somebody's.\n- WORD_PRESS_HOLE_GRADE_NOW: Anybody can use it, and it is bad; or it is being used.",
+    "enum": [
+     "WORD_PRESS_HOLE_GRADE_UNSPECIFIED",
+     "WORD_PRESS_HOLE_GRADE_BETTER",
+     "WORD_PRESS_HOLE_GRADE_SOON",
+     "WORD_PRESS_HOLE_GRADE_NOW"
+    ]
+   },
+   "WordPressHoleUse": {
+    "type": "string",
+    "description": "WordPressHoleUse is what they can do with it.\n\n- WORD_PRESS_HOLE_USE_UNSPECIFIED: Nobody says.\n- WORD_PRESS_HOLE_USE_RUNS: Run programs of their own.\n- WORD_PRESS_HOLE_USE_TAKES: Get in as somebody else, or get more rights.\n- WORD_PRESS_HOLE_USE_SCRIPTS: Put scripts into pages.\n- WORD_PRESS_HOLE_USE_RIGHTS: Do what only others may.\n- WORD_PRESS_HOLE_USE_SEES: See what is not for them.\n- WORD_PRESS_HOLE_USE_TRICKS: Have somebody who is signed in do something unawares.\n- WORD_PRESS_HOLE_USE_CALLS: Have the server ask others for them.\n- WORD_PRESS_HOLE_USE_LEADS: Lead visitors elsewhere.",
+    "enum": [
+     "WORD_PRESS_HOLE_USE_UNSPECIFIED",
+     "WORD_PRESS_HOLE_USE_RUNS",
+     "WORD_PRESS_HOLE_USE_TAKES",
+     "WORD_PRESS_HOLE_USE_DATABASE",
+     "WORD_PRESS_HOLE_USE_FILES",
+     "WORD_PRESS_HOLE_USE_SCRIPTS",
+     "WORD_PRESS_HOLE_USE_RIGHTS",
+     "WORD_PRESS_HOLE_USE_SEES",
+     "WORD_PRESS_HOLE_USE_TRICKS",
+     "WORD_PRESS_HOLE_USE_CALLS",
+     "WORD_PRESS_HOLE_USE_LEADS"
+    ]
+   },
+   "WordPressHoleUser": {
+    "type": "string",
+    "description": "WordPressHoleUser is who can use a hole.\n\n- WORD_PRESS_HOLE_USER_UNSPECIFIED: Nobody says.\n- WORD_PRESS_HOLE_USER_ACCOUNT: With any account, such as a customer of a shop.\n- WORD_PRESS_HOLE_USER_WRITER: Who may write in the site.\n- WORD_PRESS_HOLE_USER_LOGIN: With an account, and nobody says which kind.",
+    "enum": [
+     "WORD_PRESS_HOLE_USER_UNSPECIFIED",
+     "WORD_PRESS_HOLE_USER_ANYONE",
+     "WORD_PRESS_HOLE_USER_ACCOUNT",
+     "WORD_PRESS_HOLE_USER_WRITER",
+     "WORD_PRESS_HOLE_USER_LOGIN",
+     "WORD_PRESS_HOLE_USER_ADMINISTRATOR"
+    ]
+   },
+   "WordPressHoles": {
+    "type": "object",
+    "description": "WordPressHoles are the known holes in the version of something that a site has.",
+    "properties": {
+     "grade": {
+      "$ref": "#/components/schemas/WordPressHoleGrade",
+      "description": "How urgent the worst of them is."
+     },
+     "holes": {
+      "type": "array",
+      "description": "The worst first.",
+      "items": {
+       "$ref": "#/components/schemas/WordPressHole"
+      }
+     },
+     "updateCloses": {
+      "type": "boolean",
+      "description": "The newer version that there is closes all of them."
      }
     }
    },

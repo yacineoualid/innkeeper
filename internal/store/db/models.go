@@ -2886,6 +2886,30 @@ type Withdrawal struct {
 	SellerID       uuid.UUID
 }
 
+type WordpressPart struct {
+	SiteID       uuid.UUID
+	Kind         string
+	Folder       string
+	Title        string
+	Version      string
+	Newest       string
+	Unlisted     bool
+	Gone         bool
+	Active       pgtype.Bool
+	Grade        int16
+	Holes        []byte
+	UpdateCloses bool
+	OpenSince    *time.Time
+	Told         []string
+	ToldAt       *time.Time
+}
+
+type WordpressSite struct {
+	SiteID       uuid.UUID
+	ReadAt       time.Time
+	ComparedWith *time.Time
+}
+
 type WordpressTry struct {
 	ID        uuid.UUID
 	SiteID    uuid.UUID
