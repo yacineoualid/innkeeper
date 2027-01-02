@@ -4,7 +4,7 @@ A PHP site that has WordPress shows it in the panel, on [the site's page](first-
 
 The site's server asks WordPress itself each time the page opens, which takes a few seconds. The first time on a server can take a minute or two, while it gets what it asks with. Nothing is added to WordPress for this, and no plugin. Only the [page cache](page-cache.md), if you turn it on, puts a small one there.
 
-Seeing it needs the right to see projects; everything else needs the right to manage them. Each sign-in, update, undoing and move is in the audit log.
+Seeing it needs the right to see projects; everything else needs the right to manage them. Each sign-in, update, undoing, copy and move is in the audit log.
 
 ## Signing in
 
@@ -40,6 +40,45 @@ This is a way back from an update, and no backup: it is on the same server, and 
 
 If the copy cannot be put back, the card says why, and visitors cannot see the site until it can. Without its database, WordPress would offer its installation to the first visitor. Choose **Undo the last change** again. If you mend the site by hand, it opens when you load the project's page.
 
+## A copy to try things on
+
+A new theme, a large update, a changed checkout: **try it on a copy first**, where no visitor sees it, and bring it to the site when it is good. Others call this *staging* ([ADR-0087](../adr/0087-a-copy-of-a-wordpress-site.md)).
+
+On the site's page, choose **Make a copy**. A site with 360 MB of files and 100 MB of database took half a minute here. The site goes on meanwhile. The copy is a site of its own beside it, with all files and the whole database, so it takes as much room as the site does, and counts as a site and a database of the plan. If there is no room, nothing is copied and the page says how much is missing. There can be several copies of a site.
+
+**Edit in WordPress** opens the copy's dashboard, and everybody who has an account on the site can sign in there with it. **Look at the copy** opens it for the people of the project. It says in a corner of each page that it is a copy.
+
+### What a copy does not do
+
+- **It sends no mail.** What it would have sent is kept, and *Read the 3 that it kept* shows it, with who would have got it. Sign-in links in there work on the copy. The last 200 are kept.
+- **Its jobs rest**: WordPress's own, those of WooCommerce, and the monthly payments of subscriptions.
+- **It charges nobody.** Payment plugins that Innkeeper knows are in their test mode, whatever their settings say: Stripe, PayPal, Mollie, WooPayments, Klarna, Amazon Pay, Braintree, Square, Payfast, Paystack, PayPlug and MultiSafepay. They may want test keys of their own before one can pay there.
+- **Other payment plugins are not offered there**, as nobody knows how to try them without real money. The page names them. If you have put one into its own test mode in the copy, let it in with a line in the copy's `wp-config.php`, above *That's all, stop editing*: `define( 'INNKEEPER_COPY_PAYMENTS', 'its-id' );`. Separate several with commas.
+- **Nobody sees it**, and no search engine has it, until you choose **Open it to everybody**. Search engines are asked to leave it out even then. Remember that the copy has the personal data of the site's customers.
+- Nobody gets an email when it does not work.
+
+**What we cannot hold back**: a plugin that speaks with another service by itself does so in the copy, too, when somebody uses it there. Examples are a newsletter, a stock system, or an app on people's phones. Turn such a plugin off in the copy first. And what lies elsewhere, such as pictures in a bucket, is the same for both: do not delete it there.
+
+### Bringing it to the site
+
+Choose **Bring changes to shop** on the copy's page. The server compares the two and lists what was changed in the copy: WordPress itself, plugins, themes, each page, post and product, the pictures, and how the site looks. Choose what goes, and then **Bring them**.
+
+- **What the site has got since stays**: orders, comments, new customers, and the stock. The page says how many there are. Orders and comments that you made in the copy are trials, and stay there.
+- **What was changed on both sides is not ticked**, and says so. If you tick it, what was changed on the site is lost.
+- **Other things** are not ticked either: other settings, other files, and what plugins keep in tables of their own. Much of this changes by itself when a plugin runs. Choose it if you know what it is, such as the settings of a plugin that you have set up in the copy.
+- The address, `wp-config.php`, `.htaccess`, the jobs and the mode of the payment plugins stay those of the site.
+- As with an update, the server keeps the site as it was, for 7 days. **If its home page does not work afterwards, that comes back at once.** **Undo the last change** brings it back later, too. Visitors read for some seconds that the site is back in a moment.
+
+The copy stays as it is, and you can go on in it and bring more. Look again at what you have brought: a plugin may show what it kept of an old page until somebody saves that page.
+
+If you have brought a page that is new, the numbers of a shop's next orders jump by a thousand or more, once. Only the numbers do.
+
+### Afterwards
+
+**Remove the copy** takes away all that was made for it: its files, its database and the kept mail. A copy gets old, as the site goes on. Rather make a new one for the next thing.
+
+A network of sites (multisite) cannot be copied. Nor can a site whose pictures or plugins lie outside its own folder by its settings, and the page says so.
+
 ## Another address
 
 WordPress keeps its own address, and sends visitors there. If that is not an address of the site, for example after you added a domain to a site that had only its preview, or after you uploaded a WordPress from elsewhere, the card says so and offers to **move it**.
@@ -61,4 +100,5 @@ If a plugin or a theme breaks the site, the card shows the error, with what can 
 - What asks and changes WordPress runs as the project's user, in its cage and within its limits, with [WP-CLI](https://wp-cli.org). A site has 45 seconds to answer.
 - A change is the service `innkeeper-wordpress-<project>-<site>`: `journalctl -u` shows its output. It goes on if the agent restarts.
 - The page at `/.innkeeper/login` is `/usr/share/innkeeper/wordpress/login.php`, which only root can change. It answers on every PHP site, and does nothing without a ticket.
+- A copy has a folder beside its `public`, `~/sites/<copy>/.innkeeper-copy`, with the server's mark, the mail that it kept, and the notes of what it was when it was made. A small plugin in `wp-content/mu-plugins` keeps it quiet. Both are back within a minute if somebody removes them. The plugin does nothing in a site that has no such mark.
 - A site that is closed while its copy is put back has a file in `/etc/innkeeper/closed-sites`.

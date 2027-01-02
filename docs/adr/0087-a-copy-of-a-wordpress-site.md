@@ -20,7 +20,7 @@ Tried on 2027-01-02 with a shop with WordPress 7.2, WooCommerce 11.4 and four pa
 
 ### The copy
 
-1. **A copy is a site** of the same project, with its own database and user, its own address before any domain, and the PHP version and settings of the live one. It is closed to visitors from the start, and stays so until its owner opens it. It counts as a site and a database of the plan, and its files as the project's space. There can be several of a site, and none of a copy.
+1. **A copy is a site** of the same project, with its own database and user, its own address before any domain, and the PHP version and settings of the live one. It is closed to visitors from the start, and stays so until its owner opens it. Nobody gets an email when it does not work. It counts as a site and a database of the plan, and its files as the project's space. There can be several of a site, and none of a copy.
 2. **The server makes it as it installs an app** ([ADR-0027](0027-app-catalogue-and-wordpress.md), decision 5): as the project, in its cage, in a folder beside the place where it goes. So nobody ever meets half a copy, a restart of the server only makes it begin again, and one that fails can be tried again. What was copied goes at once if it fails, as the live site may need the room.
 3. **The live site is only read.** Its database comes as it was at one moment. The copy's own database user cannot reach the live site's database, and the script looks which database the copy gets before it changes anything in it.
 4. **What may lead back to the live site is not copied, or is changed:**

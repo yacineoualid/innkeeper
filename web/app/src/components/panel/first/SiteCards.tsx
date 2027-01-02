@@ -71,6 +71,13 @@ function Name({ site, className }: { site: Site; className: string }) {
 /** Where people find it. A site that is closed or not made yet has an address, too, but nothing to see there. */
 function Address({ site, is }: { site: Site; is: SiteStatus }) {
   const address = addressOf(site);
+  if (site.copy) {
+    return (
+      <p className="text-sm text-fg-muted [overflow-wrap:anywhere]">
+        A copy of {site.copy.ofSiteName}, to try things on
+      </p>
+    );
+  }
   if (!address) return <p className="text-sm text-fg-muted">No address yet</p>;
   const seen = is.how === "up" || is.how === "ready" || is.how === "down";
   return seen ? (
@@ -325,7 +332,7 @@ function ManyRow({ site, is, views, canManage }: SiteAtAGlance & { canManage: bo
           <Status is={is} />
         </span>
         <span className="text-end font-semibold tabular-nums max-sm:order-2 max-sm:ms-auto sm:w-12">
-          <span>{is.how === "closed" ? "–" : views24(views)}</span>
+          <span>{is.how === "closed" || is.how === "copy" ? "–" : views24(views)}</span>
           <span className="sr-only"> page views in 24 hours</span>
         </span>
         <Trend values={views} label={describeTrend(views)} className="w-24 max-sm:order-2" />

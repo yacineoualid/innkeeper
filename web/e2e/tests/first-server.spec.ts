@@ -2941,6 +2941,72 @@ test("moves WordPress, updates it, and puts it back", async () => {
   check("wordpress-old");
 });
 
+test("tries something on a copy of WordPress, and brings it to the live site", async () => {
+  test.skip(phpSite.state !== "Ready" || !canCheckSystem, "the test cannot work in a copy");
+  test.setTimeout(20 * 60_000);
+  const copy = `${press.name}-copy`;
+  const check = (action: string, ...more: string[]) =>
+    systemCheck(action, account, uid, press.name, copy, ...more);
+  check("copy-before");
+  await goToProject(page, account);
+  await openSite(page, press.name);
+  await page.getByRole("button", { name: "Make a copy" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Make a copy" }).click();
+  await expect(
+    page.getByRole("heading", { name: `A copy of ${press.name} is being made` }),
+  ).toBeVisible({ timeout: 60_000 });
+  const made = page.getByRole("heading", { name: new RegExp(`^A copy of ${press.name}, made `) });
+  await expect(made).toBeVisible({ timeout: 10 * 60_000 });
+  await expectAccessible(page, "a copy of a site");
+  const facts = page.getByRole("region", { name: "The site" }).getByRole("definition");
+  check("copy-quiet", (await facts.first().textContent()) ?? "");
+
+  // What it would have sent.
+  await page.reload();
+  await page.getByRole("link", { name: /^Read the \d+ that it kept/ }).click({ timeout: 90_000 });
+  const mails = page.getByRole("list", { name: "Mail that was not sent" });
+  for (const way of ["wordpress", "php", "sendmail"]) {
+    await expect(mails.getByRole("button", { name: new RegExp(`ik-by-${way}`) })).toBeVisible();
+  }
+
+  // Somebody works in it, and the live site goes on.
+  check("copy-work");
+  await openSite(page, copy);
+  await page.getByRole("link", { name: `Bring changes to ${press.name}` }).click();
+  await expect(page.getByText(/has got 1 comment/)).toBeVisible({
+    timeout: 90_000,
+  });
+  const change = (name: string | RegExp) => page.getByRole("checkbox", { name });
+  await expect(change("New in the copy (page)")).toBeChecked();
+  await expect(change("Changed in the copy (page)")).toBeChecked();
+  await expect(change(/^Classic Widgets \(plugin\)/)).toBeChecked();
+  await expect(change("Pictures and other uploads")).toBeChecked();
+  await expect(change("Both, in the copy (page)")).not.toBeChecked();
+  await expect(change(/^Other settings/)).not.toBeChecked();
+  await expectAccessible(page, "what was changed in a copy");
+  await page.getByRole("button", { name: /^Bring \d+ things to/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Bring them" }).click();
+  const card = wordPress();
+  await expect(
+    card.getByText("What was changed in the copy is here now, and the site works."),
+  ).toBeVisible({ timeout: 5 * 60_000 });
+  check("copy-brought");
+
+  // And the way back from that.
+  await card.getByRole("button", { name: /^Undo the last change/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Put it back" }).click();
+  await expect(card.getByText("The site is back as it was when the copy was made.")).toBeVisible({
+    timeout: 3 * 60_000,
+  });
+  systemCheck("wordpress-old", account, uid, press.name, press.domain);
+
+  await openSite(page, copy);
+  await page.getByRole("button", { name: "Remove the copy…" }).click();
+  await page.getByRole("button", { name: `Remove ${copy}` }).click();
+  await expect(page.getByRole("list", { name: "Sites", exact: true })).not.toContainText(copy);
+  check("copy-gone");
+});
+
 test("keeps WordPress's pages for the next visitors", async () => {
   test.skip(phpSite.state !== "Ready", "PHP sites do not run here");
   test.setTimeout(8 * 60_000);

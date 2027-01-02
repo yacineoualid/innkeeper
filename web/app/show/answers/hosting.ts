@@ -40,6 +40,7 @@ import {
   RestoreSchema,
   RestoreState,
   type Site,
+  SiteCopySchema,
   SiteInstallationSchema,
   SiteKind,
   SitePicture,
@@ -47,6 +48,10 @@ import {
   SiteService,
   SiteState,
   UnpackingState,
+  WordPressChangeKind,
+  WordPressChangeState,
+  WordPressJobKind,
+  WordPressJobState,
   WordPressService,
 } from "@innkeeper/api";
 import {
@@ -238,17 +243,141 @@ function add(projectId: string, name: string, domain: string, app?: string) {
   return step(next.id);
 }
 
+/** What the server says while it makes a copy of a site. */
+const copying = [
+  "Copying the files, 364 MiB.",
+  "Copying the database, 95 MiB.",
+  "Changing the address from annas-tulips.example to brave-otter.nordlicht.example.",
+];
+
+/** Puts a copy of a site beside it (ADR-0087). */
+function addCopy(of: Site) {
+  const names = allSites().map((s) => s.name);
+  const name =
+    [`${of.name}-copy`, `${of.name}-copy-2`, `${of.name}-copy-3`].find((n) => !names.includes(n)) ??
+    "";
+  const made = add(of.projectId, name, "", "WordPress");
+  if (!made) return undefined;
+  change(made.id, {
+    locked: true,
+    previewDomain: "brave-otter.nordlicht.example",
+    copy: create(SiteCopySchema, { ofSiteId: of.id, ofSiteName: of.name }),
+  });
+  return allSites().find((s) => s.id === made.id);
+}
+
+/** What the copies have kept, and what was changed in them, until it was brought. */
+const mailOf = (live: Site) => [
+  {
+    id: "1798880000-aaaaaaaaaaaa",
+    heldAt: ago(20 * minute),
+    from: `Anna's Tulips <shop@${live.domains[0]?.name}>`,
+    to: ["bea@example.net"],
+    subject: "Your order #1042 has been received",
+    text: "Hello Bea,\n\nthank you for your order. We send it tomorrow.\n\n20 tulips, red: €24.00\n\nSee your order (https://annas-tulips.example/my-account/view-order/1042)",
+  },
+  {
+    id: "1798870000-bbbbbbbbbbbb",
+    heldAt: ago(50 * minute),
+    from: "",
+    to: ["anna@annas-tulips.example"],
+    subject: "[Anna's Tulips] New order: #1042",
+    text: "You have a new order from Bea Lind.",
+    attachments: ["order-1042.pdf"],
+  },
+];
+const brought = new Map<string, { looked: number; at: ReturnType<typeof ago> }>();
+const liveOf = (id: string): Site => {
+  const copy = allSites().find((s) => s.id === id)?.copy;
+  const live = allSites().find((s) => s.id === copy?.ofSiteId);
+  if (!live) throw new ConnectError("This is no copy.", Code.FailedPrecondition);
+  return live;
+};
+const gone = new Set<string>();
+const changed = [
+  {
+    id: "core",
+    kind: WordPressChangeKind.CORE,
+    title: "WordPress",
+    state: WordPressChangeState.CHANGED,
+    fromVersion: "7.0",
+    toVersion: "7.0.1",
+    count: 212,
+    names: ["wp-admin/about.php", "wp-includes/version.php"],
+  },
+  {
+    id: "theme:meadow",
+    kind: WordPressChangeKind.THEME,
+    title: "Meadow",
+    state: WordPressChangeState.ADDED,
+    toVersion: "1.4",
+    count: 48,
+    turnedOn: true,
+    names: ["wp-content/themes/meadow/style.css"],
+  },
+  {
+    id: "plugin:woocommerce",
+    kind: WordPressChangeKind.PLUGIN,
+    title: "WooCommerce",
+    state: WordPressChangeState.CHANGED,
+    fromVersion: "11.1",
+    toVersion: "11.2",
+    count: 380,
+    names: ["wp-content/plugins/woocommerce/woocommerce.php"],
+  },
+  {
+    id: "look",
+    kind: WordPressChangeKind.LOOK,
+    state: WordPressChangeState.CHANGED,
+    count: 5,
+    names: ["theme_mods_meadow", "sidebars_widgets"],
+  },
+  {
+    id: "post:12",
+    kind: WordPressChangeKind.POST,
+    type: "page",
+    title: "Opening hours",
+    state: WordPressChangeState.CHANGED,
+    liveChanged: true,
+  },
+  {
+    id: "post:2001",
+    kind: WordPressChangeKind.POST,
+    type: "page",
+    title: "Spring sale",
+    state: WordPressChangeState.ADDED,
+  },
+  {
+    id: "pictures",
+    kind: WordPressChangeKind.PICTURES,
+    state: WordPressChangeState.ADDED,
+    count: 6,
+    names: ["wp-content/uploads/2027/01/spring.jpg"],
+  },
+  {
+    id: "settings",
+    kind: WordPressChangeKind.SETTINGS,
+    state: WordPressChangeState.CHANGED,
+    count: 3,
+    names: ["woocommerce_email_base_color", "woocommerce_feature_email_improvements_enabled"],
+  },
+];
+
 /** Has what is being made go a step on. */
 function step(id: string): Site | undefined {
   const is = being.get(id);
   const now = allSites().find((s) => s.id === id);
   if (!is || !now) return now;
   is.looked++;
-  const says = ["Downloading WordPress.", "Setting up WordPress."][is.looked - 2];
+  const { copy } = now;
+  const says = (copy ? copying : ["Downloading WordPress.", "Setting up WordPress."])[
+    is.looked - 2
+  ];
   const installs = is.app !== undefined && (is.looked < 2 || says !== undefined);
   change(id, {
     state: is.looked < 2 ? SiteState.WAITING : SiteState.READY,
-    locked: installs,
+    locked: installs || !!copy,
+    ...(copy && !installs && { copy: { ...copy, madeAt: ago(0) } }),
     installation: installs
       ? create(SiteInstallationSchema, {
           appName: is.app,
@@ -607,8 +736,14 @@ export function hosting(): Made[] {
     made(WordPressService, {
       readWordPress: (r) => {
         const old = !r.siteId.endsWith("journal");
+        const copy = allSites().find((s) => s.id === r.siteId)?.copy;
         return {
           wordpress: {
+            held: copy && {
+              paymentsInTest: ["Stripe"],
+              paymentsHeld: ["Blumenpay"],
+              mails: 2,
+            },
             version: old ? "7.0" : "7.0.1",
             newVersion: old ? "7.0.1" : "",
             home: `/home/annas-tulips/sites/${old ? "shop" : "journal"}/public`,
@@ -634,6 +769,41 @@ export function hosting(): Made[] {
             ],
             themes: [{ name: "petal", title: "Petal", version: "2.3", active: true }],
             administrators: [{ login: "anna", displayName: "Anna Berg" }],
+          },
+        };
+      },
+      copyWordPress: (r) => {
+        const of = allSites().find((s) => s.id === r.siteId);
+        return { site: of && addCopy(of) };
+      },
+      listHeldMails: (r) => ({ mails: mailOf(liveOf(r.siteId)).map((m) => ({ ...m, text: "" })) }),
+      readHeldMail: (r) => ({ mail: mailOf(liveOf(r.siteId)).find((m) => m.id === r.mailId) }),
+      compareWordPressCopy: (r) => ({
+        changes: changed.filter((c) => !gone.has(`${r.siteId} ${c.id}`)),
+        since: { orders: 3, comments: 12 },
+      }),
+      bringWordPressCopy: (r) => {
+        brought.set(liveOf(r.siteId).id, { looked: 0, at: ago(0) });
+        for (const id of r.changeIds) gone.add(`${r.siteId} ${id}`);
+        return {};
+      },
+      readWordPressJob: (r) => {
+        const job = brought.get(r.siteId);
+        if (!job) return {};
+        job.looked++;
+        const runs = job.looked < 4;
+        return {
+          copyMadeAt: job.at,
+          job: {
+            kind: WordPressJobKind.BRING,
+            state: runs ? WordPressJobState.RUNNING : WordPressJobState.SUCCEEDED,
+            startedAt: job.at,
+            endedAt: runs ? undefined : ago(0),
+            lines: [
+              "Looking what was changed in the copy.",
+              "Making a copy of the site and its database.",
+              "Success: Switched to 'Meadow' theme.",
+            ].slice(0, job.looked),
           },
         };
       },

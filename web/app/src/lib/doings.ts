@@ -6,6 +6,7 @@ import {
   ArrowLeftRight,
   BookOpen,
   Boxes,
+  Copy,
   CreditCard,
   Database,
   Download,
@@ -38,7 +39,7 @@ import type { Asked } from "./asked.ts";
 import type { Entry } from "./find.tsx";
 import { addressOf } from "./glance.ts";
 import type { NavGroup } from "./nav.ts";
-import { siteParts } from "./projects.ts";
+import { partsOf, type SitePart } from "./projects.ts";
 import { Permission, type PermissionName } from "./session.ts";
 import type { Adding } from "./windows.ts";
 
@@ -157,7 +158,7 @@ export const quietPages = (projectId: string): Entry[] => [
   page("What happened lately", History, `/panel/projects/${projectId}/lately`),
 ];
 
-const partWords: Partial<Record<(typeof siteParts)[number]["id"], string>> = {
+const partWords: Partial<Record<SitePart, string>> = {
   address: "domain https certificate ssl tls www",
   runs: "php version memory upload limit wordpress update",
   visitors: "password protect lock private coming soon",
@@ -169,14 +170,16 @@ const partWords: Partial<Record<(typeof siteParts)[number]["id"], string>> = {
   speed: "cache slow performance empty clear purge",
   requests: "traffic visitors statistics analytics",
   logs: "errors access log debug",
+  changes: "staging push live publish compare",
+  "kept-mail": "staging email sent test",
 };
 
 export const siteAt = (site: Pick<Site, "projectId" | "name">, part?: string) =>
   `/panel/projects/${site.projectId}/sites/${site.name}${part ? `/${part}` : ""}`;
 
 /** The pages about one site: by its name, or as "its" where one is with that site already. */
-export const sitePages = (site: Pick<Site, "projectId" | "name">, own = false): Entry[] =>
-  siteParts.map((p) => ({
+export const sitePages = (site: Pick<Site, "projectId" | "name" | "copy">, own = false): Entry[] =>
+  partsOf(site).map((p) => ({
     ...page(
       own ? p.label : `${p.label} of ${site.name}`,
       Settings,
@@ -231,13 +234,38 @@ export function siteDoings(
       },
     ),
     ...doing(
-      canManage && {
-        label: own ? "Make new fast pages" : `Make new fast pages for ${site.name}`,
-        icon: Gauge,
-        to: siteAt(site, "speed"),
-        hint: "visitors see a change at once",
-        words: "cache empty clear purge",
-      },
+      canManage &&
+        site.wordpress &&
+        !site.installation &&
+        !site.copy && {
+          label: `Make a copy of ${it}`,
+          icon: Copy,
+          to: siteAt(site),
+          hint: "to try something where nobody sees it",
+          words: "staging test clone duplicate theme update safely",
+          asked: { show: "Try it on a copy first" },
+        },
+    ),
+    ...doing(
+      canManage &&
+        !!site.copy?.ofSiteId &&
+        !site.installation && {
+          label: `Bring the changes ${own ? "" : `in ${site.name} `}to ${site.copy.ofSiteName}`,
+          icon: ArrowLeftRight,
+          to: siteAt(site, "changes"),
+          hint: "you choose which",
+          words: "staging push live publish deploy copy",
+        },
+    ),
+    ...doing(
+      canManage &&
+        !site.copy && {
+          label: own ? "Make new fast pages" : `Make new fast pages for ${site.name}`,
+          icon: Gauge,
+          to: siteAt(site, "speed"),
+          hint: "visitors see a change at once",
+          words: "cache empty clear purge",
+        },
     ),
   ];
 }

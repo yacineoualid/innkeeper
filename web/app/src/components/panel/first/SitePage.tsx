@@ -34,7 +34,7 @@ import {
 import { keepPreviousData } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { Database, FolderOpen, Mail, PackageOpen, ScrollText, UserPlus } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { lazy, type ReactNode, Suspense, useState } from "react";
 import { comesByItself } from "../../../lib/adding.ts";
 import { siteBackendText } from "../../../lib/backends.ts";
 import { errorMessage } from "../../../lib/errors.ts";
@@ -71,6 +71,8 @@ import { BeingMade, useAsking } from "../add/BeingMade.tsx";
 import { BringFiles, useStillNew } from "../add/BringFiles.tsx";
 import { LeadHere } from "../add/LeadHere.tsx";
 import { ClosedSiteActions } from "../ClosedSite.tsx";
+import { CopyBeingMade, CopyOf } from "../copies/CopyOf.tsx";
+import { MakeCopy } from "../copies/MakeCopy.tsx";
 import { PageCache } from "../PageCache.tsx";
 import { PathRoutes } from "../PathRoutes.tsx";
 import { SectionLink } from "../ProjectNav.tsx";
@@ -82,9 +84,18 @@ import { type SiteStack, SiteStackForm, useBackends, usePhpVersions } from "../S
 import { WordPressCard } from "../WordPressCard.tsx";
 import { GoBack } from "./GoBack.tsx";
 import { EditInWordPress, IntoWordPressNotice, useIntoWordPress } from "./IntoWordPress.tsx";
+import type { SiteAtAGlance } from "./SiteCards.tsx";
 import { SitePicture } from "./SitePicture.tsx";
 import { useSites } from "./useSites.ts";
 import { useTrouble } from "./useTrouble.ts";
+
+// Few sites have a copy: what it takes to look into one comes with its page.
+const CopyChanges = lazy(() =>
+  import("../copies/CopyChanges.tsx").then((m) => ({ default: m.CopyChanges })),
+);
+const KeptMail = lazy(() =>
+  import("../copies/KeptMail.tsx").then((m) => ({ default: m.KeptMail })),
+);
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>;
 
@@ -117,16 +128,34 @@ export function SitePage({
   const props = {
     site: found.site,
     is: found.is,
+    sites,
     traffic: traffic?.find((t) => t.siteId === found.site.id),
     canManage,
     onChange: list.refetch,
   };
   if (part) return <OnePart key={part} part={part} {...props} />;
   const { how } = found.is;
+  if (found.site.copy && found.site.installation && how !== "off") return <NewCopy {...props} />;
   return (justMade || how === "making" || how === "not_made") && how !== "off" ? (
     <NewSite {...props} />
   ) : (
     <WholeSite {...props} />
+  );
+}
+
+/** A copy of another site that is being made, or could not be. */
+function NewCopy({ site, canManage, onChange }: SiteProps) {
+  const { busy, error, run } = useRun(onChange);
+  return (
+    <>
+      <p className="text-sm font-medium text-primary-fg">
+        <ToSites projectId={site.projectId} />
+      </p>
+      {error && <Notice tone="danger">{error}</Notice>}
+      <CopyBeingMade site={site} canManage={canManage} onChange={onChange}>
+        {canManage && <RemoveSite site={site} busy={busy} run={run} />}
+      </CopyBeingMade>
+    </>
   );
 }
 
@@ -153,6 +182,8 @@ function NewSite({ site, canManage, onChange }: SiteProps) {
 interface SiteProps {
   site: Site;
   is: SiteStatus;
+  /** All of the project. */
+  sites: readonly SiteAtAGlance[];
   traffic?: SiteTraffic;
   canManage: boolean;
   onChange: () => Promise<unknown>;
@@ -187,7 +218,7 @@ function useRun(onChange: () => Promise<unknown>) {
 
 const seen = (is: SiteStatus) => is.how === "up" || is.how === "ready" || is.how === "down";
 
-function WholeSite({ site, is, traffic, canManage, onChange }: SiteProps) {
+function WholeSite({ site, is, sites, traffic, canManage, onChange }: SiteProps) {
   const into = useIntoWordPress(site);
   const address = addressOf(site);
   const { busy, error, run } = useRun(onChange);
@@ -239,7 +270,8 @@ function WholeSite({ site, is, traffic, canManage, onChange }: SiteProps) {
           onChange={onChange}
         />
       ))}
-      {site.locked && !site.installation && (
+      {site.copy && <CopyOf site={site} canManage={canManage} onChange={onChange} />}
+      {site.locked && !site.installation && !site.copy && (
         <Card title="Visitors see that the site is being set up">
           <div className="flex flex-col gap-3">
             {canManage && (
@@ -261,21 +293,25 @@ function WholeSite({ site, is, traffic, canManage, onChange }: SiteProps) {
           {site.kind === SiteKind.PHP && !site.installation && is.how !== "off" && (
             <WordPressCard site={site} canManage={canManage} />
           )}
-          <PageViews site={site} />
+          {site.wordpress && !site.copy && !site.installation && is.how !== "off" && (
+            <MakeCopy site={site} sites={sites} canManage={canManage} onChange={onChange} />
+          )}
+          {/* Nobody comes to a copy but those who made it. */}
+          {!site.copy && <PageViews site={site} />}
         </div>
         <div className="flex min-w-0 flex-[1_1_17rem] flex-col gap-4.5">
           <Facts site={site} is={is} traffic={traffic} />
-          {site.kind !== SiteKind.STATIC && !site.installation && (
+          {site.kind !== SiteKind.STATIC && !site.installation && !site.copy && (
             <FastPages site={site} canManage={canManage} busy={busy} run={run} />
           )}
-          <Safe site={site} canManage={canManage} />
+          {!site.copy && <Safe site={site} canManage={canManage} />}
         </div>
       </div>
       <Also site={site} canManage={canManage} />
       <HowSetUp site={site} traffic={traffic} />
       {canManage && (
         <div className="flex flex-wrap gap-2.5">
-          {!site.locked && !site.installation && (
+          {!site.locked && !site.installation && !site.copy && (
             <Button
               disabled={busy}
               onClick={() => void run(() => client.setSiteLock({ siteId: site.id, locked: true }))}
@@ -674,7 +710,7 @@ function Also({ site, canManage }: { site: Site; canManage: boolean }) {
             </Link>
           </li>
         )}
-        {canManage && (
+        {canManage && !site.copy && (
           <li className="flex">
             <button
               type="button"
@@ -785,10 +821,14 @@ function RemoveSite({ site, busy, run }: { site: Site; busy: boolean; run: Run }
   return (
     <Dialog
       title={`Remove ${site.name}?`}
-      description="Visitors no longer get it from then on."
+      description={
+        site.copy
+          ? `It is the copy. ${site.copy.ofSiteName} stays as it is.`
+          : "Visitors no longer get it from then on."
+      }
       trigger={
         <Button variant="danger" busy={busy}>
-          Remove the site…
+          {site.copy ? "Remove the copy…" : "Remove the site…"}
         </Button>
       }
       footer={
@@ -818,16 +858,26 @@ function RemoveSite({ site, busy, run }: { site: Site; busy: boolean; run: Run }
       }
     >
       <p>
-        {site.installation
-          ? "What was made for it goes, too."
-          : "Its files and its database stay where they are. For 30 days, you can put the site back as it was."}
+        {site.copy
+          ? "Its files, its database and the mail that it kept go with it. What you have not brought to the live site is lost. You can make another copy at any time."
+          : site.installation
+            ? "What was made for it goes, too."
+            : "Its files and its database stay where they are. For 30 days, you can put the site back as it was."}
       </p>
     </Dialog>
   );
 }
 
 /** One of a site's settings, on a page of its own. */
-function OnePart({ part, site, is, traffic, canManage, onChange }: SiteProps & { part: string }) {
+function OnePart({
+  part,
+  site,
+  is,
+  sites,
+  traffic,
+  canManage,
+  onChange,
+}: SiteProps & { part: string }) {
   const info = siteParts.find((p) => p.id === part);
   return (
     <>
@@ -845,7 +895,7 @@ function OnePart({ part, site, is, traffic, canManage, onChange }: SiteProps & {
         }
       />
       {info ? (
-        <Part id={info.id} {...{ site, is, traffic, canManage, onChange }} />
+        <Part id={info.id} {...{ site, is, sites, traffic, canManage, onChange }} />
       ) : (
         <Notice tone="warning">There is no such page about a site.</Notice>
       )}
@@ -889,6 +939,18 @@ function Part({ id, site, traffic, canManage, onChange }: SiteProps & { id: Site
         );
       case "requests":
         return <SiteRequests projectId={site.projectId} siteId={site.id} />;
+      case "changes":
+        return (
+          <Suspense fallback={<p className="text-fg-muted">Loading…</p>}>
+            <CopyChanges site={site} canManage={canManage} />
+          </Suspense>
+        );
+      case "kept-mail":
+        return (
+          <Suspense fallback={<p className="text-fg-muted">Loading…</p>}>
+            <KeptMail site={site} />
+          </Suspense>
+        );
       case "logs":
         return site.kind === SiteKind.PHP ? (
           <SiteLogs site={site} />
