@@ -1,6 +1,6 @@
 # 0088. An update is tried on a copy first, and only what makes nothing worse goes to the live site
 
-- **Status**: Proposed (2027-01-02)
+- **Status**: Accepted (2027-01-02), with the three questions decided as recommended
 - **Date**: 2027-01-02
 
 ## Context
@@ -40,7 +40,7 @@ Tried on 2027-01-02 with a shop with WordPress, WooCommerce and 30,000 orders:
 
 What we cannot see: whether a page *looks* right. The server has no browser, and a picture would only say that something is different. A style that is there and wrong is not found, nor is a script that fails in the visitor's browser. The guide says so.
 
-## Questions for the owner
+## Questions for the owner (decided as recommended, 2027-01-02)
 
 1. **Who has it done by itself at night?** (a) Whoever turns it on for a site. The panel offers it after the first time that somebody has tried updates by hand. (b) All new WordPress sites, until somebody turns it off. — **(a)** for now. It changes people's sites while they sleep. Once it has done so for some months without harm, (b) is the better one, as most people never turn anything on.
 2. **If one of five updates makes something worse, what about the other four?** (a) They go to the live site. (b) Nothing does. — **(a)**. The other four may close a hole. And each was looked at together with those that went in before it.
