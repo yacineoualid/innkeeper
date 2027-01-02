@@ -184,7 +184,7 @@ Nothing is thrown away without a word.
 
 ### For whoever looks after the server
 
-The server's page in the console has a card **Mail**. It says how many messages the filter learned from, and turns it off and on. It needs about 150 MiB of memory.
+The server's page in the console says at **What it does → Spam** how many messages the filter learned from, and turns it off and on. It needs about 150 MiB of memory.
 
 - **Your server asks the DNS itself**, as lists of known senders of spam do not answer big public resolvers. If your network lets nobody ask DNS servers directly, Rspamd asks the system's resolver, and the lists say little.
 - **Those lists are free for small amounts, and some not for commercial use.** Spamhaus has [its terms](https://www.spamhaus.org/organization/dnsblusage/). If you host many mailboxes for others, read them.
@@ -263,7 +263,7 @@ This is read from the server's logs when you ask. Innkeeper stores nothing about
 
 ### The queue
 
-The server's page in the console shows under **Mail** what still **waits** to be brought to others, for whom, and why. You can have it tried at once, for example after you mended a firewall, or delete it. Whoever sent a deleted message hears nothing.
+The server's page in the console shows at **What it does**, under **Mail that waits to be sent**, what still has to be brought to others, for whom, and why. You can have it tried at once, for example after you mended a firewall, or delete it. Whoever sent a deleted message hears nothing.
 
 ## The good name of a domain and of the server
 
@@ -281,7 +281,7 @@ Anybody can write any sender. Large providers report each day which servers sent
 
 ### Whether the server is on a list
 
-Many providers ask lists of known senders of spam about each server that brings them mail. Every six hours, Innkeeper asks three of them about your server's address: [Spamhaus](https://check.spamhaus.org/), [SpamCop](https://www.spamcop.net/bl.shtml) and [PSBL](https://psbl.org/remove). The server's page shows what they say. If one has the address, you get an [alert](monitoring.md).
+Many providers ask lists of known senders of spam about each server that brings them mail. Every six hours, Innkeeper asks three of them about your server's address: [Spamhaus](https://check.spamhaus.org/), [SpamCop](https://www.spamcop.net/bl.shtml) and [PSBL](https://psbl.org/remove). The server's page shows what they say, at **What it does**. If one has the address, you get an [alert](monitoring.md).
 
 If that happens:
 

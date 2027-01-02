@@ -3,7 +3,7 @@
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { MailServerService, type QueuedMessage } from "@innkeeper/api";
-import { Badge, Button, Notice } from "@innkeeper/ui";
+import { Badge, Button, Card, Notice } from "@innkeeper/ui";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
@@ -40,27 +40,34 @@ export function MailQueue({ nodeId, canManage }: { nodeId: string; canManage: bo
   const list = data?.messages ?? [];
   const loose = list.filter((m) => !m.held).map((m) => m.id);
   return (
-    <section aria-label="Waiting messages" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="font-medium">Waiting</h3>
+    <Card
+      title="Mail that waits to be sent"
+      description={
+        data && list.length === 0
+          ? "Nothing waits: all messages are with whom they are for."
+          : undefined
+      }
+      actions={
         <div className="flex flex-wrap gap-2">
           {canManage && loose.length > 1 && (
-            <Button busy={busy === "tryNow all"} onClick={() => void change(loose, "tryNow")}>
+            <Button
+              size="sm"
+              busy={busy === "tryNow all"}
+              onClick={() => void change(loose, "tryNow")}
+            >
               Try all now
             </Button>
           )}
-          <Button busy={isFetching && !busy} onClick={() => void refetch()}>
+          <Button size="sm" busy={isFetching && !busy} onClick={() => void refetch()}>
             Look again
           </Button>
         </div>
-      </div>
+      }
+    >
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
       {problem && <Notice tone="danger">{problem}</Notice>}
-      {data && list.length === 0 && (
-        <p className="text-fg-muted">Nothing waits: all messages are with whom they are for.</p>
-      )}
       {list.length > 0 && (
-        <ul aria-label="Messages that wait" className="divide-y divide-line">
+        <ul aria-label="Messages that wait" className="divide-y divide-line text-sm">
           {list.map((m) => (
             <Item
               key={m.id}
@@ -77,7 +84,7 @@ export function MailQueue({ nodeId, canManage }: { nodeId: string; canManage: bo
           These are the oldest {list.length} of {data.count.toLocaleString("en")}.
         </p>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -115,7 +122,7 @@ function Item({
         <div className="flex gap-2">
           {!m.held && (
             <Button
-              aria-label={`Try the message ${name} now`}
+              aria-label={`Try now: the message ${name}`}
               busy={busy === `tryNow ${m.id}`}
               onClick={() => onChange("tryNow")}
             >

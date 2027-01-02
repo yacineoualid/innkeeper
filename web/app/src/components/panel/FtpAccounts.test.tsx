@@ -315,7 +315,7 @@ describe("FtpAccounts", () => {
     });
     expect(await screen.findByRole("link", { name: "Turn it on" })).toHaveAttribute(
       "href",
-      "/console/servers/n1",
+      "/console/servers/n1/work",
     );
     expect(
       screen.queryByRole("button", { name: "Let another program in" }),

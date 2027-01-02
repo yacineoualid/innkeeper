@@ -31,6 +31,7 @@ const margin = { top: 10, bottom: 22, start: 4, end: 8 };
 export function LineChart({
   title,
   description,
+  aside,
   series,
   points,
   from,
@@ -44,6 +45,8 @@ export function LineChart({
 }: {
   title: string;
   description?: ReactNode;
+  /** A word beside the title, such as the most that there was. */
+  aside?: ReactNode;
   series: readonly ChartSeries[];
   /** Oldest first. */
   points: readonly ChartPoint[];
@@ -92,9 +95,12 @@ export function LineChart({
     <figure aria-labelledby={`${id}-title`} className="flex min-w-0 flex-col gap-2">
       {/* As tall as with a legend, so that the plots of a row line up. */}
       <figcaption className="flex min-h-10 flex-col gap-1">
-        <h3 id={`${id}-title`} className="text-sm font-medium">
-          {title}
-        </h3>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <h3 id={`${id}-title`} className="text-sm font-medium">
+            {title}
+          </h3>
+          {aside && <span className="text-sm text-fg-muted tabular-nums">{aside}</span>}
+        </div>
         {description && <div className="text-xs text-fg-muted">{description}</div>}
         {named && (
           <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted">

@@ -12,10 +12,11 @@ import {
   type QueuedMessageSchema,
   SetSpamFilterResponseSchema,
 } from "@innkeeper/api";
+import { Rules } from "@innkeeper/ui";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
-import { MailServerCard } from "./MailServerCard.tsx";
+import { MailNow, MailRules } from "./Mail.tsx";
 
 function show(
   answer: MessageInitShape<typeof GetMailServerResponseSchema> = {},
@@ -53,35 +54,47 @@ function show(
       },
     });
   });
-  return { ...renderWithApi(<MailServerCard nodeId="n1" canManage={canManage} />, transport), did };
+  return {
+    ...renderWithApi(
+      <>
+        <Rules label="What it does">
+          <MailRules nodeId="n1" canManage={canManage} />
+        </Rules>
+        <MailNow nodeId="n1" canManage={canManage} />
+      </>,
+      transport,
+    ),
+    did,
+  };
 }
 
-describe("MailServerCard", () => {
+describe("a server with mail", () => {
   it("turns the look for spam off and on", async () => {
     const { did, container } = show();
     expect(await screen.findByText(/Others bring mail to host1.example.net/)).toBeVisible();
     expect(screen.getByText(/It learned from 12 spam and 3 good messages/)).toBeVisible();
     await expectAccessible(container);
-    fireEvent.click(screen.getByRole("button", { name: "Stop looking for spam" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Look for spam" }));
+    const looks = screen.getByRole("switch", { name: "Look for spam" });
+    expect(looks).toBeChecked();
+    fireEvent.click(looks);
+    expect(await screen.findByText("Nobody looks for spam")).toBeVisible();
+    fireEvent.click(looks);
     await waitFor(() =>
       expect(did.mock.calls).toEqual([
         ["n1", false],
         ["n1", true],
       ]),
     );
-    expect(await screen.findByRole("button", { name: "Stop looking for spam" })).toBeVisible();
+    expect(await screen.findByText("All that comes in is looked at")).toBeVisible();
   });
 
   it("says what is wrong, and that no domain has mail yet", async () => {
     show({ message: "The spam filter is being set up." }, { canManage: false });
     expect(await screen.findByText("The spam filter is being set up.")).toBeVisible();
-    expect(screen.queryByRole("button", { name: /looking for spam/ })).toBeNull();
+    expect(screen.getByRole("switch", { name: "Look for spam" })).toBeDisabled();
     expect(await screen.findByText(/Nothing waits/)).toBeVisible();
     show({ state: MailState.UNSPECIFIED });
-    expect(
-      await screen.findByText(/No project on this server has a domain with mail/),
-    ).toBeVisible();
+    expect(await screen.findByText("No project here has mail yet")).toBeVisible();
   });
 
   it("shows what waits, tries it again and deletes it", async () => {
@@ -98,9 +111,9 @@ describe("MailServerCard", () => {
       fireEvent.click(await screen.findByRole("button", { name }));
     await press("Try all now");
     await waitFor(() => expect(did).toHaveBeenLastCalledWith("try", ["A1", "B2"]));
-    await press("Try the message from a@example.com to x@far.example now");
+    await press("Try now: the message from a@example.com to x@far.example");
     await waitFor(() => expect(did).toHaveBeenLastCalledWith("try", ["A1"]));
-    expect(screen.queryByRole("button", { name: /^Try the message from c@/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Try now: the message from c@/ })).toBeNull();
     await press("Delete the message from c@example.com to z@far.example");
     await waitFor(() => expect(screen.queryByText("Held back")).toBeNull());
     expect(did).toHaveBeenLastCalledWith("delete", ["C3"]);
@@ -134,6 +147,8 @@ describe("MailServerCard", () => {
 
   it("is not there on a server that can have no mail", async () => {
     const { container } = show({ host: "", why: "it lacks a role" });
-    await waitFor(() => expect(container).toBeEmptyDOMElement());
+    await waitFor(() => expect(container).toHaveTextContent(""));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(container).toHaveTextContent("");
   });
 });

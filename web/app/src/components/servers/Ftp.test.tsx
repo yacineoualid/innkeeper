@@ -3,17 +3,20 @@
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import { FtpService, GetFtpServerResponseSchema } from "@innkeeper/api";
+import { Rules } from "@innkeeper/ui";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { StepUpProvider } from "../StepUp.tsx";
 import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
-import { FtpCard } from "./FtpCard.tsx";
+import { Ftp } from "./Ftp.tsx";
 
 function show({ canManage = true, accounts = 0, host = "host1.example.net", problem = "" } = {}) {
   let on = false;
   return renderWithApi(
     <StepUpProvider>
-      <FtpCard nodeId="n1" canManage={canManage} />
+      <Rules label="What it does">
+        <Ftp nodeId="n1" canManage={canManage} />
+      </Rules>
     </StepUpProvider>,
     createRouterTransport(({ service }) => {
       signedIn(service);
@@ -37,8 +40,9 @@ function show({ canManage = true, accounts = 0, host = "host1.example.net", prob
 
 it("turns FTP on and off", async () => {
   const { container } = show({ accounts: 2, problem: "Port 21 is taken." });
-  const box = await screen.findByRole("switch", { name: /Let projects have FTP accounts/ });
+  const box = await screen.findByRole("switch", { name: "Let projects have FTP accounts" });
   expect(box).not.toBeChecked();
+  expect(screen.getByText("It is off")).toBeVisible();
   expect(screen.getByText(/2 accounts on this server, and nobody can use them/)).toBeVisible();
   fireEvent.click(box);
   expect(await screen.findByText("host1.example.net")).toBeVisible();

@@ -113,6 +113,7 @@ func (s *Service) alerts(ctx context.Context, q *db.Queries, of *uuid.UUID) ([]n
 			}
 		case "mail_list":
 			n.kind, n.title, n.why = needv1.OpenNeedKind_OPEN_NEED_KIND_EMAIL, "Many providers refuse the mail of "+a.Server, sentence(a.Summary)
+			n.link += "/work" // where the lists are
 		case "files":
 			n.kind = needv1.OpenNeedKind_OPEN_NEED_KIND_SECURITY
 			n.title, n.why = "Files of the project "+a.Project+" look harmful", sentence(a.Summary)

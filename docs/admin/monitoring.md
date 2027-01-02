@@ -8,15 +8,15 @@ It also watches for what goes wrong, and [tells you](#alerts).
 
 ## A server
 
-**Console → Servers**, then the name of the server.
+**Console → Servers** has a line for each, with how busy it was in the last ten minutes, and how full its memory and its fullest disk are. Choose one for all of it, at **How it does**:
 
-- **Memory and disks** as they are now. A disk turns amber from 85% on, and red from 90% on. Where files and folders run out before space does, the count of files is shown instead. Each disk is listed once, by where it is mounted. `/boot`, and what cannot be written to, is left out.
-- **Services**: whether the edge, Apache, MariaDB and the projects' PostgreSQL run. A service that the server does not have, or that somebody turned off with `systemctl disable`, is not listed.
-- **Over time**:
+- **Now**: the processors, the memory, each disk, and how many requests come in. A disk is red from 85% on. Below it stands when it will be full, if it goes on as in the last two weeks: choose it to see [what fills it](what-needs-you.md). Where files and folders run out before space does, the count of files is shown instead. Each disk is there once, by where it is mounted. `/boot`, and what cannot be written to, is left out.
+- **What runs**: whether the edge, Apache, MariaDB and the projects' PostgreSQL run. A service that the server does not have, or that somebody turned off with `systemctl disable`, is not listed.
+- **Over time**, each with the most that there was:
 
 | Chart | What it means |
 |---|---|
-| Processors | The share of all processors' time. *Waiting for a disk* is time in which nothing could be done until a disk had answered. *Taken by the host* is time that the provider of a virtual server gave to other customers: if it is high for long, the server is not at fault |
+| Processors | The share of all processors' time. *Waits for disks* is time in which nothing could be done until a disk had answered. *Taken by host* is time that the provider of a virtual server gave to other customers: if it is high for long, the server is not at fault |
 | Load | How many programs ran or waited to. More than there are processors, for long, means that something waits |
 | Memory | What is in use, without what the system would give back at once. Swap is on top of it |
 | Disks, how full | The larger share of space and files |

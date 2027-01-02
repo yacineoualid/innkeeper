@@ -86,10 +86,13 @@ export function LitNeeds({
   needs,
   label,
   more,
+  settle,
 }: {
   needs: OpenNeed[];
   label?: string;
   more?: ReactNode;
+  /** What settles it on the page where it is. Without that, its button leads to where that is. */
+  settle?: (n: OpenNeed) => ReactNode;
 }) {
   const looks = useCurrentUser().data?.look;
   const { put, error } = usePutAway();
@@ -105,7 +108,7 @@ export function LitNeeds({
           title: n.title,
           children: n.why,
           when: when(n),
-          action: <To need={n} className={needButton} />,
+          action: settle?.(n) ?? <To need={n} className={needButton} />,
           aside: !looks && <RemindLater lit need={n} onChoose={(until) => void put(n, until)} />,
         }))}
       />
@@ -151,9 +154,11 @@ const shown = 3;
 export function FirstNeeds({
   needs,
   all,
+  settle,
 }: {
   needs: OpenNeed[];
   all: "/console/needs" | "/panel/needs";
+  settle?: (n: OpenNeed) => ReactNode;
 }) {
   const here = waiting(needs);
   // One more is shown, and not only spoken of.
@@ -164,6 +169,7 @@ export function FirstNeeds({
   return (
     <LitNeeds
       needs={first}
+      settle={settle}
       more={
         (rest.length > 0 || away > 0) && (
           <Link to={all}>

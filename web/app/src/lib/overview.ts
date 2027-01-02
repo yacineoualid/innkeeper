@@ -128,6 +128,15 @@ export const fullest = (l: ServerLoad) =>
     ),
   );
 
+/** The disk that is fullest. */
+export const fullestDisk = (l: ServerLoad) =>
+  l.state?.disks
+    .filter((d) => d.sizeBytes > 0n)
+    .toSorted(
+      (a, b) =>
+        Number(b.usedBytes) / Number(b.sizeBytes) - Number(a.usedBytes) / Number(a.sizeBytes),
+    )[0];
+
 export const memoryOf = (l: ServerLoad) =>
   l.state && l.state.memoryTotal > 0n
     ? Number(l.state.memoryUsed) / Number(l.state.memoryTotal)

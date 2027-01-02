@@ -10,11 +10,25 @@ import {
   type RestartNodeRequest,
   type SetQuotasRequest,
 } from "@innkeeper/api";
+import { Rules } from "@innkeeper/ui";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { StepUpProvider } from "../StepUp.tsx";
+import { useRestart } from "../servers/Restart.tsx";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
-import { QuotaCard } from "./Quota.tsx";
+import { DiskLimits } from "./Quota.tsx";
+
+function Limits({ canManage }: { canManage: boolean }) {
+  const restart = useRestart("n1", "web-1");
+  return (
+    <>
+      {restart.says}
+      <Rules label="What it does">
+        <DiskLimits nodeId="n1" canManage={canManage} restart={restart} />
+      </Rules>
+    </>
+  );
+}
 
 type Answer = MessageInitShape<typeof GetQuotasResponseSchema>;
 
@@ -47,14 +61,14 @@ function setup(first: Answer, { canManage = true } = {}) {
   });
   const view = renderWithApi(
     <StepUpProvider>
-      <QuotaCard nodeId="n1" canManage={canManage} />
+      <Limits canManage={canManage} />
     </StepUpProvider>,
     transport,
   );
   return { ...view, server, setQuotas, restartNode };
 }
 
-describe("QuotaCard", () => {
+describe("disk limits", () => {
   it("turns disk limits on, with a restart", async () => {
     const { container, server, setQuotas, restartNode } = setup({ state: QuotaState.OFF });
     fireEvent.click(await screen.findByRole("button", { name: "Turn disk limits on" }));
@@ -67,17 +81,29 @@ describe("QuotaCard", () => {
     expect(restartNode).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Restart it now" }));
     expect(await screen.findByRole("status")).toHaveTextContent(/^The server restarts/);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(restartNode.mock.calls[0]?.[0]).toMatchObject({ id: "n1" });
-    expect(screen.queryByRole("button")).toBeNull();
+    // Until it is back, there is nothing to press.
+    await waitFor(() => expect(screen.queryByRole("button")).toBeNull());
 
     server.says = { state: QuotaState.ON };
     server.run = 2;
     server.away = false;
     expect(
-      await screen.findByText(/^The kernel holds each project/, undefined, { timeout: 5_000 }),
-    ).toHaveTextContent("on the ext4 file system at /.");
+      await screen.findByText("No project takes more than it may", undefined, { timeout: 5_000 }),
+    ).toBeVisible();
+    expect(screen.queryByRole("status")).toBeNull();
     await expectAccessible(container);
-    expect(screen.getByRole("button", { name: "Turn disk limits off" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Change…" }));
+    const off = await screen.findByRole("dialog", { name: "Disk limits" });
+    expect(off).toHaveTextContent(
+      "The kernel holds each project to its disk space, on the ext4 file system at /.",
+    );
+    await expectAccessible(off);
+    fireEvent.click(within(off).getByRole("button", { name: "Turn disk limits off" }));
+    await waitFor(() => expect(setQuotas).toHaveBeenCalledTimes(2));
+    expect(setQuotas.mock.calls[1]?.[0]).toMatchObject({ nodeId: "n1", on: false });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("says when a restart did not help", async () => {
@@ -109,7 +135,7 @@ describe("QuotaCard", () => {
 
   it("changes nothing for those who may only look", async () => {
     setup({ state: QuotaState.RESTART_TO_TURN_ON }, { canManage: false });
-    expect(await screen.findByText(/hold once it has started again/)).toBeVisible();
+    expect(await screen.findByText("They hold once the server has restarted")).toBeVisible();
     expect(screen.queryByRole("button")).toBeNull();
   });
 });

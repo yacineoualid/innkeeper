@@ -2,7 +2,7 @@
 
 With disk limits on, the server's kernel holds each project to its disk space: its home, and its containers with their images and volumes. Without them, one project can fill the disk. Then the databases stop, and with them every site and the panel. The decisions behind this are in [ADR-0031](../adr/0031-disk-quotas.md).
 
-**Console → Servers → the server → Disk limits.** Those who may [manage servers](staff-and-roles.md) can change it, with their passkey.
+**Console → Servers → the server → What it does**, at *Disk limits*. Those who may [manage servers](staff-and-roles.md) can change it, with their passkey.
 
 ## Turn them on
 
@@ -10,9 +10,9 @@ It takes **a restart of the server**, as its disk has to be prepared before it i
 
 1. Press **Turn disk limits on**. The server gets ready, which takes up to two minutes. Nothing else changes yet.
 2. Press **Restart the server…** when it suits you. The sites and apps are away until it is back, usually for about a minute, and so is the panel if it runs there. The page goes on by itself. You can also restart the server later, or at your provider.
-3. The card says **On**.
+3. The page says **No project takes more than it may**.
 
-**Turn disk limits off** works the same way.
+**Change…**, and then **Turn disk limits off**, works the same way.
 
 ## Limit a project
 
@@ -56,7 +56,7 @@ The numbers come once a minute, from servers with disk limits.
 | Servers that are containers, such as LXC or OpenVZ | No: their kernel and disk belong to the machine they run on |
 | ext4 made with inodes of 128 bytes, as on disks from before 2008 | No |
 
-The card says why, if a server cannot have them.
+The page says why, if a server cannot have them.
 
 ## What it does on the server
 

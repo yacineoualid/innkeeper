@@ -1,14 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import {
-  type EdgeCertificate,
-  EdgeState,
-  type Node,
-  type NodeEdge,
-  NodeRole,
-  NodeStatus,
-} from "@innkeeper/api";
+import { type EdgeCertificate, NodeRole, NodeStatus } from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
 
 /** Server roles in the order of the plan, with a name and what each does. */
@@ -49,9 +42,9 @@ export function roleName(role: NodeRole): string {
 
 const statuses: Record<NodeStatus, { label: string; tone: Tone }> = {
   [NodeStatus.UNSPECIFIED]: { label: "Unknown", tone: "neutral" },
-  [NodeStatus.ONLINE]: { label: "Online", tone: "success" },
-  [NodeStatus.OFFLINE]: { label: "Offline", tone: "danger" },
-  [NodeStatus.WAITING]: { label: "Not connected yet", tone: "warning" },
+  [NodeStatus.ONLINE]: { label: "There", tone: "success" },
+  [NodeStatus.OFFLINE]: { label: "Does not answer", tone: "danger" },
+  [NodeStatus.WAITING]: { label: "Has not called yet", tone: "warning" },
   [NodeStatus.REMOVED]: { label: "Removed", tone: "neutral" },
 };
 
@@ -74,50 +67,23 @@ export function formatBytes(bytes: bigint): string {
   return `${value.toFixed(digits)} ${units[unit]}`;
 }
 
-/** One line about a server's system, such as "Debian 13 · 6.12 · amd64 · 4 CPUs · 7.6 GiB". */
-export function describeSystem(node: Node): string {
-  const f = node.facts;
-  if (!f) return "";
-  const parts = [
-    f.osName || [f.osId, f.osVersion].filter(Boolean).join(" "),
-    f.kernel && `Linux ${f.kernel}`,
-    f.arch,
-    f.cpus > 0 && `${f.cpus} ${f.cpus === 1 ? "CPU" : "CPUs"}`,
-    f.memoryBytes > 0n && formatBytes(f.memoryBytes),
-  ];
-  return parts.filter(Boolean).join(" · ");
-}
+/** Where the installer of a version is. */
+const installer = (version: string) =>
+  `https://github.com/yacineoualid/innkeeper/releases/download/v${version}/install.sh`;
 
-/** The command that joins a server with token. */
-export function joinCommand(token: string): string {
-  return `sudo innkeeperd join ${token}`;
-}
+/** A version that was given out, without its v; undefined for one that somebody built themselves. */
+export const given = (version: string) =>
+  /^v?(\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?)$/.exec(version)?.[1];
 
-const edgeStates: Record<EdgeState, { label: string; tone: Tone }> = {
-  [EdgeState.UNSPECIFIED]: { label: "Unknown", tone: "neutral" },
-  [EdgeState.APPLYING]: { label: "Applying its settings", tone: "neutral" },
-  [EdgeState.READY]: { label: "Ready", tone: "success" },
-  [EdgeState.DEGRADED]: { label: "Degraded", tone: "warning" },
-  [EdgeState.FAILED]: { label: "Failed", tone: "danger" },
-};
+/** The command for a server that has the agent already. */
+export const joinCommand = (token: string) => `sudo innkeeperd join ${token}`;
 
-/** A label and a colour tone for the state of a server's edge. */
-export function describeEdgeState(state: EdgeState): { label: string; tone: Tone } {
-  return edgeStates[state] ?? edgeStates[EdgeState.UNSPECIFIED];
-}
-
-/** One line about a server's edge, such as "3 sites · Gets certificates". */
-export function describeEdge(edge: NodeEdge): string {
-  const parts = [
-    `${edge.hosts} ${edge.hosts === 1 ? "site" : "sites"}`,
-    edge.issuing ? "Gets certificates" : "Gets no certificates",
-  ];
-  if (edge.certificatesTotal > edge.certificates.length) {
-    parts.push(
-      `The ${edge.certificates.length} certificates that expire first, of ${edge.certificatesTotal}`,
-    );
-  }
-  return parts.join(" · ");
+/** The command that joins a new server: it gets the installer of this version, and runs it. */
+export function addCommand(token: string, version: string): string {
+  const v = given(version);
+  return v
+    ? `curl -fsSLO ${installer(v)} && sudo bash install.sh --join ${token}`
+    : joinCommand(token);
 }
 
 /** How soon a certificate expires, as a tone and a word, or undefined if not soon. */

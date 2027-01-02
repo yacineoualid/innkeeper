@@ -73,7 +73,7 @@ export function FtpAccounts({
               : "FTP is off on this server."}{" "}
             {mayTurnOn ? (
               <Link
-                to="/console/servers/$serverId"
+                to="/console/servers/$serverId/work"
                 params={{ serverId: nodeId }}
                 className="underline underline-offset-4"
               >

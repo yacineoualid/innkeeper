@@ -189,11 +189,17 @@ export function NothingNeeded({
 export function BigNumber({
   label,
   value,
+  share,
+  nearly = 0.9,
   children,
 }: {
   /** What it counts. It can be a link that covers all of the box. */
   label: ReactNode;
   value: ReactNode;
+  /** How much of all there is that is, from 0 to 1, as a bar. The value has to say it, too. */
+  share?: number;
+  /** From which share on the bar is red. */
+  nearly?: number;
   /** Such as "210 € more than in November". */
   children?: ReactNode;
 }) {
@@ -207,6 +213,20 @@ export function BigNumber({
         {label}
       </h3>
       <p className="text-2xl font-semibold tabular-nums">{value}</p>
+      {share !== undefined && (
+        <span
+          aria-hidden
+          className="my-1 block h-1.5 overflow-hidden rounded-full bg-track forced-colors:border"
+        >
+          <span
+            className={cx(
+              "block h-full rounded-full forced-colors:bg-[CanvasText]",
+              share >= nearly ? "bg-danger-fg" : "bg-primary",
+            )}
+            style={{ width: `${Math.min(Math.max(share * 100, share > 0 ? 2 : 0), 100)}%` }}
+          />
+        </span>
+      )}
       {children && <p className="text-sm text-fg-muted">{children}</p>}
     </section>
   );

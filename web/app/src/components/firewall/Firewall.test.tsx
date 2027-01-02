@@ -16,10 +16,10 @@ import {
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { openingCommands, readDraft, timeLeft } from "../../lib/firewall.ts";
+import { openingCommands, portsOf, readDraft, timeLeft } from "../../lib/firewall.ts";
 import { StepUpProvider } from "../StepUp.tsx";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
-import { FirewallCard } from "./Firewall.tsx";
+import { WhoGetsIn } from "./Firewall.tsx";
 
 const rules = [
   { port: 22, protocol: Protocol.TCP, purpose: RulePurpose.SSH },
@@ -55,14 +55,14 @@ function setup(
   });
   const view = renderWithApi(
     <StepUpProvider>
-      <FirewallCard nodeId="n1" canManage={canManage} />
+      <WhoGetsIn nodeId="n1" canManage={canManage} />
     </StepUpProvider>,
     transport,
   );
   return { ...view, setFirewall, keepFirewall, undoFirewall };
 }
 
-describe("FirewallCard", () => {
+describe("who gets in", () => {
   it("shows the open ports, closes one and opens another", async () => {
     const { container, setFirewall } = setup({
       state: FirewallState.ON,
@@ -74,10 +74,10 @@ describe("FirewallCard", () => {
         .getAllByRole("row")
         .map((r) => r.textContent),
     ).toEqual([
-      "PortForFromActions",
-      "22, TCPSSHEveryone",
-      "443, TCPYour sitesEveryone",
-      "5432, TCPThe office192.0.2.0/24Close",
+      "What is openPortWho reaches itActions",
+      "SSHFor you, and for files over SFTP22Everyone",
+      "WebsitesFor all your sites443Everyone",
+      "The officeOpened here5432, TCP192.0.2.0/24Close",
     ]);
     await expectAccessible(container);
     fireEvent.click(screen.getByRole("button", { name: "Close 5432, TCP" }));
@@ -87,17 +87,20 @@ describe("FirewallCard", () => {
       settings: { on: true, ports: [] },
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Open a port" }));
-    const form = screen.getByRole("form", { name: "Open a port" });
-    fireEvent.click(within(form).getByRole("button", { name: "Open it" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open another port…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Open a port" });
+    await expectAccessible(dialog);
+    const form = within(dialog).getByRole("form", { name: "Open a port" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Open it" }));
     expect(await within(form).findByText(/^Enter a port such as 8000/)).toBeVisible();
     fireEvent.change(within(form).getByLabelText("Port"), { target: { value: "6000-6010" } });
     fireEvent.click(within(form).getByRole("radio", { name: "UDP" }));
     fireEvent.change(within(form).getByLabelText("Only from"), {
       target: { value: "192.0.2.7, 2001:db8::1" },
     });
-    fireEvent.click(within(form).getByRole("button", { name: "Open it" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Open it" }));
     await waitFor(() => expect(setFirewall).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(setFirewall.mock.calls[1]?.[0].settings?.ports).toMatchObject([
       db,
       { port: 6000, lastPort: 6010, protocol: Protocol.UDP, from: ["192.0.2.7", "2001:db8::1"] },
@@ -106,8 +109,8 @@ describe("FirewallCard", () => {
 
   it("asks which programs stay open before it is turned on", async () => {
     const { setFirewall } = setup({ state: FirewallState.UNDECIDED, settings: { on: true } });
-    expect(await screen.findByText(/did not turn the firewall on by itself/)).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Turn the firewall on" }));
+    expect(await screen.findByText(/did not turn it on by itself/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Turn the firewall on…" }));
     const dialog = await screen.findByRole("dialog", { name: "Turn the firewall on" });
     fireEvent.click(
       await within(dialog).findByRole("checkbox", { name: "25565, UDP: java (steve)" }),
@@ -148,7 +151,8 @@ describe("FirewallCard", () => {
       other: "ufw",
       otherClosed: [{ port: 443, protocol: Protocol.UDP, purpose: RulePurpose.SITES }],
     });
-    expect(await screen.findByText(/leaves the firewall to it/)).toBeVisible();
+    expect(await screen.findByText("This server has ufw")).toBeVisible();
+    expect(screen.getByText(/leaves the firewall to it/)).toBeVisible();
     expect(screen.getByRole("textbox", { name: "Command" })).toHaveValue("sudo ufw allow 443/udp");
     expect(screen.queryByRole("button", { name: /^Turn/ })).toBeNull();
   });
@@ -186,6 +190,28 @@ describe("the firewall's words", () => {
     ];
     expect(openingCommands("ufw", range)).toBe("sudo ufw allow 30000:30099/tcp");
     expect(openingCommands("firewalld", range)).toContain("--add-port=30000-30099/tcp ");
+  });
+
+  it("put the ports of one purpose together", () => {
+    const rule = (port: number, protocol: Protocol, purpose: RulePurpose, lastPort = 0) =>
+      create(FirewallRuleSchema, { port, protocol, purpose, lastPort });
+    const of = (...all: ReturnType<typeof rule>[]) => portsOf(all).map((r) => [r.name, r.ports]);
+    expect(
+      of(
+        rule(80, Protocol.TCP, RulePurpose.SITES),
+        rule(53, Protocol.TCP, RulePurpose.DNS),
+        rule(443, Protocol.TCP, RulePurpose.SITES),
+        rule(443, Protocol.UDP, RulePurpose.SITES),
+        rule(53, Protocol.UDP, RulePurpose.DNS),
+        rule(21, Protocol.TCP, RulePurpose.FTP),
+        rule(30000, Protocol.TCP, RulePurpose.FTP, 30099),
+      ),
+    ).toEqual([
+      ["Websites", "80, 443, and 443 for UDP"],
+      ["Domain names", "53, with UDP"],
+      ["FTP", "21, 30000–30099"],
+    ]);
+    expect(of(rule(1, Protocol.UDP, 99 as RulePurpose))).toEqual([["Opened here", "1 for UDP"]]);
   });
 
   it("write the time left", () => {

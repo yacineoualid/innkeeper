@@ -45,7 +45,7 @@ With many files, it is safer to put back a [backup](backups.md) from before the 
 
 ## ClamAV
 
-For a server with 4 GB of memory or more, you can have [ClamAV](https://www.clamav.net) look as well: on the server's page, under **Viruses**. It is off until then.
+For a server with 4 GB of memory or more, you can have [ClamAV](https://www.clamav.net) look as well: on the server's page, at **What it does → Viruses**. It is off until then.
 
 **You do not need it to find harmful files in sites.** Nine of ten of its signatures are about Windows. So it finds what somebody put into a site for others to download, before Google does and warns all visitors.
 

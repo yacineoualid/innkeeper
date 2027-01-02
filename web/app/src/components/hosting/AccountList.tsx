@@ -395,7 +395,7 @@ function DiskSpace({ account }: { account: Account }) {
         <>
           . It does not hold yet:{" "}
           <Link
-            to="/console/servers/$serverId"
+            to="/console/servers/$serverId/work"
             params={{ serverId: account.nodeId }}
             className="underline underline-offset-4"
           >

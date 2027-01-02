@@ -2,7 +2,7 @@
 
 Innkeeper closes a server to the outside, but for the ports that it needs and those that you open. The decisions behind it are in [ADR-0029](../adr/0029-monitoring-firewall-and-guard.md).
 
-**Console → Servers → the server → Firewall.** Those who may [manage servers](staff-and-roles.md) can change it, with their passkey.
+**Console → Servers → the server → Who gets in.** The page lists what is open, for what, and for whom. Those who may [manage servers](staff-and-roles.md) can change it, with their passkey.
 
 ## What is open
 
@@ -25,14 +25,14 @@ It is for programs that listen by accident, or that somebody started without a t
 
 **The firewall is on from the start**, unless
 
-- **`ufw` or `firewalld` runs.** Innkeeper then leaves the firewall to it and changes nothing. The card says so, names the ports that are closed there, and has the command that opens them. If you turn the other firewall off, Innkeeper's comes on within ten minutes.
-- **other programs can be reached from outside.** Innkeeper does not close what may be in use. The card asks you to decide.
+- **`ufw` or `firewalld` runs.** Innkeeper then leaves the firewall to it and changes nothing. The page says so, names the ports that are closed there, and has the command that opens them. If you turn the other firewall off, Innkeeper's comes on within ten minutes.
+- **other programs can be reached from outside.** Innkeeper does not close what may be in use. The page asks you to decide.
 
 On a server that had Innkeeper before it had a firewall, it stays off until you turn it on.
 
 ## Turning it on, and changing it
 
-**Turn the firewall on** shows which programs can be reached now, with their ports and users. Tick the ones that should stay open.
+**Turn the firewall on…** shows which programs can be reached now, with their ports and users. Tick the ones that should stay open.
 
 **Whatever closes a port is tried first**, so that you do not lock yourself out:
 
@@ -42,13 +42,13 @@ On a server that had Innkeeper before it had a firewall, it stays off until you 
 
 If you do not, **the server goes back by itself after two minutes**, even if the panel cannot reach it. **Go back now** does it at once. Opening a port cannot lock anybody out, and is kept without this.
 
-**Open a port** takes a port or a range, TCP or UDP, and what it is for. With **Only from**, it is open to those addresses or networks alone, such as a database for your office.
+**Open another port…** takes a port or a range, TCP or UDP, and what it is for. With **Only from**, it is open to those addresses or networks alone, such as a database for your office.
 
 ## What customers' projects reach inside
 
 A server is often in a private network of its provider, with other machines of yours. Those often trust whoever can reach them: a database without a password, a printer, the page of a router. So **projects of customers reach no private network**. Nor do they reach the addresses at which a cloud provider tells a server about itself, often with keys for your account there. Your own projects still do.
 
-If your customers need something there, such as a database server, open its address: **Private networks → Open an address**, on the server's page. All projects of customers on this server reach it then, on every port. The section is there once you have customers.
+If your customers need something there, such as a database server, open its address: **Private networks → Open an address…**, on the same page. All projects of customers on this server reach it then, on every port. This is there once you have customers.
 
 - It has nothing to do with whether the firewall is on, or with `ufw` and `firewalld`.
 - Servers that resolve names there stay open for that alone.

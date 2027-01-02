@@ -9,7 +9,6 @@ import {
   addsApp,
   allBackups,
   allFiles,
-  card,
   closeSide,
   newSite,
   openRunning,
@@ -19,6 +18,7 @@ import {
   siteIsUp,
 } from "../lib/panel.ts";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
+import { openServer, rule } from "../lib/servers.ts";
 import { settings } from "../lib/settings.ts";
 
 // The exit check of P1 (docs/p1-plan.md, ADR-0030): from a new server, a
@@ -150,9 +150,8 @@ test("all of it still runs after a restart or an update of the server", async ()
 test("disk limits come on with a restart from the console, and hold", async () => {
   test.skip(settings.back === "" || sites.length < 4, "IK_BACK is not set, or no apps run");
   test.setTimeout(25 * 60_000);
-  await page.goto("/console/servers");
-  await page.getByRole("list", { name: "Servers" }).getByRole("link").first().click();
-  const limits = card(page, "Disk limits");
+  await openServer(page, "What it does");
+  const limits = rule(page, "Disk limits");
   await limits.getByRole("button", { name: "Turn disk limits on" }).click();
   await usePasskeyIfAsked();
   // On Ubuntu it installs a package, and builds the initramfs again.
@@ -161,10 +160,10 @@ test("disk limits come on with a restart from the console, and hold", async () =
   await restart.click();
   await page.getByRole("button", { name: "Restart it now" }).click();
   await usePasskeyIfAsked();
-  await expect(limits.getByRole("status")).toContainText("The server restarts");
+  await expect(page.getByText("The server restarts", { exact: true })).toBeVisible();
   execSync(settings.back, { stdio: "inherit", timeout: 10 * 60_000 });
   // The page finds out by itself.
-  await expect(limits.getByText(/^The kernel holds each project/)).toBeVisible({
+  await expect(limits.getByText("No project takes more than it may")).toBeVisible({
     timeout: 5 * 60_000,
   });
   await allAnswer();

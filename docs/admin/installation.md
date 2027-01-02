@@ -191,8 +191,8 @@ The `innkeeper` user must be able to read the files. It prints a summary of what
 
 ## Add a secondary server
 
-1. In the main installation's console, open **Servers** and create a join token with the server's roles.
-2. On the new server, run the installer with the token:
+1. In the main installation's console, open **Servers**, choose **Add a server**, and say what it is for. You get the command for it, which loads the installer and runs it.
+2. Run that command on the new server. It ends with the installer and the token:
 
    ```bash
    sudo bash install.sh --join ikjoin_…

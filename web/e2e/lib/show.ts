@@ -96,6 +96,8 @@ export const addresses: Record<Visitor, string[]> = {
     "/console/ask",
     "/console/servers",
     "/console/servers/fra-1",
+    "/console/servers/fra-1/work",
+    "/console/servers/fra-1/ports",
     "/console/servers/fra-2/disk",
     "/console/advice",
     "/console/guard",

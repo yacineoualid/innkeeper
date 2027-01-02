@@ -181,12 +181,13 @@ describe("Promised", () => {
 
   it("adds up what a server's projects may have", async () => {
     const { container } = renderWithApi(<Promised nodeId="n1" cpus={2} />, server(["customers"]));
-    expect(await screen.findByText("4 cores of 2. That is 2 times what there is.")).toBeVisible();
+    expect(await screen.findByText("4 of 2, 2 times")).toBeVisible();
+    expect(await screen.findByText("4.0 GiB of 3.0 GiB, 1.3 times")).toBeVisible();
+    expect(screen.getByText("50.0 GiB of 100 GiB")).toBeVisible();
     expect(
-      await screen.findByText("4.0 GiB of 3.0 GiB. That is 1.3 times what there is."),
-    ).toBeVisible();
-    expect(
-      screen.getByText("50.0 GiB of 100 GiB. There is as much. 1 project has no limit."),
+      screen.getByText(
+        "More than there is works as long as few use all they have. One has no limit for the disk.",
+      ),
     ).toBeVisible();
     await expectAccessible(container);
   });
@@ -196,5 +197,7 @@ describe("Promised", () => {
     expect(memoryForProjects(1 * GiB)).toBe(GiB / 2);
     expect(memoryForProjects(64 * GiB)).toBe(56 * GiB);
     expect(describePromise(1, 0)).toBe("");
+    expect(describePromise(5, 5)).toBe("");
+    expect(describePromise(5, 2)).toBe(", 2.5 times");
   });
 });

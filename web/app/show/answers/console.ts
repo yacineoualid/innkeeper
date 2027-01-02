@@ -31,6 +31,17 @@ import {
 } from "@innkeeper/api";
 import { ago, busy, customers, day, GB, hour, MB, minute, servers, slug, wave } from "../house.ts";
 import { type Made, made } from "../transport.ts";
+import { certificates, newcomer } from "./machines.ts";
+
+/** What a server needs for websites with all that belongs to them. */
+const sites = [
+  NodeRole.EDGE,
+  NodeRole.WEB,
+  NodeRole.DATABASE,
+  NodeRole.MAIL_MX,
+  NodeRole.MAIL_STORE,
+  NodeRole.MAIL_OUT,
+];
 
 const services = [
   ServerService.EDGE,
@@ -131,42 +142,42 @@ export function rest(): Made[] {
     }),
     made(NodeService, {
       listNodes: () => ({
-        nodes: servers.map((s, i) => ({
-          id: s.id,
-          name: s.id,
-          roles:
-            i === 0
-              ? [NodeRole.CONTROL, NodeRole.EDGE, NodeRole.WEB, NodeRole.DATABASE, NodeRole.DNS]
-              : [NodeRole.EDGE, NodeRole.WEB, NodeRole.DATABASE],
-          status: NodeStatus.ONLINE,
-          enrolledAt: ago((900 - i * 300) * day),
-          lastSeenAt: ago(4000),
-          agentVersion: "v0.4.0-alpha.1",
-          address: s.address,
-          certificateExpiresAt: ago(-60 * day),
-          facts: {
-            hostname: `${s.id}.nordlicht.example`,
-            osId: "ubuntu",
-            osVersion: "24.04",
-            osName: "Ubuntu 24.04.4 LTS",
-            kernel: "6.8.0-90-generic",
-            arch: "amd64",
-            cpus: s.cpus,
-            memoryBytes: BigInt(s.memory) * GB,
-            cgroupV2: true,
-            supported: true,
-            sshPort: 22,
-            addresses: [s.address],
-            systemUpdates: { lookedAt: ago(5 * hour), byThemselves: true, restartWaits: i === 0 },
-          },
-          edge: {
-            state: EdgeState.READY,
-            reportedAt: ago(minute),
-            hosts: 90 - i * 20,
-            issuing: true,
-            certificatesTotal: 90 - i * 20,
-          },
-        })),
+        nodes: servers
+          .map((s, i) => ({
+            id: s.id,
+            name: s.id,
+            roles: i === 0 ? [NodeRole.CONTROL, ...sites, NodeRole.DNS] : sites,
+            status: NodeStatus.ONLINE,
+            enrolledAt: ago((900 - i * 300) * day),
+            lastSeenAt: ago(4000),
+            agentVersion: "v0.4.0-alpha.1",
+            address: s.address,
+            certificateExpiresAt: ago(-60 * day),
+            facts: {
+              hostname: `${s.id}.nordlicht.example`,
+              osId: "ubuntu",
+              osVersion: "24.04",
+              osName: "Ubuntu 24.04.4 LTS",
+              kernel: "6.8.0-90-generic",
+              arch: "amd64",
+              cpus: s.cpus,
+              memoryBytes: BigInt(s.memory) * GB,
+              cgroupV2: true,
+              supported: true,
+              sshPort: 22,
+              addresses: [s.address],
+              systemUpdates: { lookedAt: ago(5 * hour), byThemselves: true, restartWaits: i === 0 },
+            },
+            edge: {
+              state: EdgeState.READY,
+              reportedAt: ago(minute),
+              hosts: 90 - i * 20,
+              issuing: true,
+              certificatesTotal: 90 - i * 20,
+              certificates,
+            },
+          }))
+          .concat(newcomer() as never),
       }),
     }),
     made(MonitorService, {
@@ -178,6 +189,7 @@ export function rest(): Made[] {
           return {
             nodeId: s.id,
             projects: { "fra-1": 96, "fra-2": 88, "hel-1": 47 }[s.id] ?? 0,
+            sites: { "fra-1": 90, "fra-2": 70, "hel-1": 50 }[s.id] ?? 0,
             cpu: cpu / 100,
             state: {
               at: ago(minute),

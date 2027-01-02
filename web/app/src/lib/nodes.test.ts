@@ -2,22 +2,12 @@
 
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import {
-  EdgeCertificateSchema,
-  EdgeState,
-  NodeEdgeSchema,
-  NodeFactsSchema,
-  NodeRole,
-  NodeSchema,
-  NodeStatus,
-} from "@innkeeper/api";
+import { EdgeCertificateSchema, NodeRole, NodeStatus } from "@innkeeper/api";
 import { describe, expect, it } from "vitest";
 import {
+  addCommand,
   certificateExpiry,
-  describeEdge,
-  describeEdgeState,
   describeStatus,
-  describeSystem,
   formatBytes,
   joinCommand,
   nodeRoles,
@@ -36,7 +26,7 @@ describe("nodes", () => {
   });
 
   it("describes statuses", () => {
-    expect(describeStatus(NodeStatus.ONLINE)).toEqual({ label: "Online", tone: "success" });
+    expect(describeStatus(NodeStatus.ONLINE)).toEqual({ label: "There", tone: "success" });
     expect(describeStatus(NodeStatus.OFFLINE).tone).toBe("danger");
     expect(describeStatus(99 as NodeStatus).label).toBe("Unknown");
   });
@@ -48,47 +38,21 @@ describe("nodes", () => {
     expect(formatBytes(512n * 1024n ** 3n)).toBe("512 GiB");
   });
 
-  it("describes a server's system", () => {
-    const node = create(NodeSchema, {
-      facts: create(NodeFactsSchema, {
-        osName: "Debian GNU/Linux 13 (trixie)",
-        kernel: "6.12.38",
-        arch: "amd64",
-        cpus: 1,
-        memoryBytes: 2n * 1024n ** 3n,
-      }),
-    });
-    expect(describeSystem(node)).toBe(
-      "Debian GNU/Linux 13 (trixie) · Linux 6.12.38 · amd64 · 1 CPU · 2.0 GiB",
-    );
-    const bare = create(NodeSchema, {
-      facts: create(NodeFactsSchema, { osId: "debian", osVersion: "13" }),
-    });
-    expect(describeSystem(bare)).toBe("debian 13");
-    expect(describeSystem(create(NodeSchema, {}))).toBe("");
-  });
-
   it("refreshes faster while a join token is open", () => {
     expect(refreshInterval(0)).toBe(15_000);
     expect(refreshInterval(2)).toBe(5_000);
   });
 
-  it("builds the join command", () => {
+  it("builds the command that joins a server", () => {
     expect(joinCommand("ikjoin_abc")).toBe("sudo innkeeperd join ikjoin_abc");
-  });
-
-  it("describes an edge", () => {
-    expect(describeEdgeState(EdgeState.DEGRADED)).toEqual({ label: "Degraded", tone: "warning" });
-    expect(describeEdgeState(99 as EdgeState).label).toBe("Unknown");
-    const cert = create(EdgeCertificateSchema, { host: "a.test" });
-    expect(describeEdge(create(NodeEdgeSchema, { hosts: 1, issuing: true }))).toBe(
-      "1 site · Gets certificates",
+    const installer = "https://github.com/yacineoualid/innkeeper/releases/download";
+    expect(addCommand("ikjoin_abc", "v0.4.0-rc.2")).toBe(
+      `curl -fsSLO ${installer}/v0.4.0-rc.2/install.sh && sudo bash install.sh --join ikjoin_abc`,
     );
-    expect(
-      describeEdge(
-        create(NodeEdgeSchema, { hosts: 3, certificates: [cert, cert], certificatesTotal: 5 }),
-      ),
-    ).toBe("3 sites · Gets no certificates · The 2 certificates that expire first, of 5");
+    // Nobody gave out these, so there is nothing to load.
+    for (const own of ["", "dev", "0.4.0-3-gabc", "v0.4.0+dirty"]) {
+      expect(addCommand("ikjoin_abc", own)).toBe("sudo innkeeperd join ikjoin_abc");
+    }
   });
 
   it("flags certificates that expire soon", () => {

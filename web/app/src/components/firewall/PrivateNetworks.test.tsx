@@ -8,6 +8,7 @@ import {
   type InsideAddress,
   type SetInsideAddressesRequest,
 } from "@innkeeper/api";
+import { Rules } from "@innkeeper/ui";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { StepUpProvider } from "../StepUp.tsx";
@@ -25,7 +26,9 @@ function show(answer: MessageInitShape<typeof GetFirewallResponseSchema>, canMan
   });
   const view = renderWithApi(
     <StepUpProvider>
-      <PrivateNetworks nodeId="n1" canManage={canManage} />
+      <Rules label="What guards it">
+        <PrivateNetworks nodeId="n1" canManage={canManage} />
+      </Rules>
     </StepUpProvider>,
     createRouterTransport(({ service }) => {
       service(FirewallService, {
@@ -44,9 +47,9 @@ const click = (name: string) => fireEvent.click(screen.getByRole("button", { nam
 describe("PrivateNetworks", () => {
   it("opens an address for customers' projects, and closes it", async () => {
     const { container, set } = show({ customers: true });
-    expect(await screen.findByText("Nothing there is open for them.")).toBeVisible();
-    click("Open an address");
-    await expectAccessible(container);
+    expect(await screen.findByText("Projects of customers reach none of them")).toBeVisible();
+    click("Open an address…");
+    await expectAccessible(await screen.findByRole("dialog", { name: "Open an address" }));
     click("Open it");
     expect(await screen.findByText("Enter an address, such as 10.0.0.5.")).toBeVisible();
     type("Address", "192.0.2.7");
@@ -57,10 +60,14 @@ describe("PrivateNetworks", () => {
     click("Open it");
     const list = await screen.findByRole("list", { name: "Open for customers’ projects" });
     expect(list).toHaveTextContent("10.0.0.5The database");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.queryByText(/is not in a private network/)).toBeNull();
+    expect(screen.getByText("Projects of customers reach one address there")).toBeVisible();
     await expectAccessible(container);
     click("Close 10.0.0.5");
-    await waitFor(() => expect(screen.queryByRole("list")).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole("list", { name: "Open for customers’ projects" })).toBeNull(),
+    );
     expect(set.mock.calls.at(-1)?.[0]).toMatchObject({ nodeId: "n1", addresses: [] });
   });
 

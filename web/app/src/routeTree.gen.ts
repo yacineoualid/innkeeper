@@ -76,6 +76,8 @@ import { Route as ConsoleCustomersCustomerIdPartRouteImport } from './routes/con
 import { Route as ConsoleMovesFromServerIdRouteImport } from './routes/console/moves.from.$serverId'
 import { Route as ConsoleSalesProductsProductIdRouteImport } from './routes/console/sales.products.$productId'
 import { Route as ConsoleServersServerIdDiskRouteImport } from './routes/console/servers_.$serverId_.disk'
+import { Route as ConsoleServersServerIdPortsRouteImport } from './routes/console/servers_.$serverId_.ports'
+import { Route as ConsoleServersServerIdWorkRouteImport } from './routes/console/servers_.$serverId_.work'
 import { Route as ConsoleSupportDeskIndexRouteImport } from './routes/console/support._desk.index'
 import { Route as ConsoleSupportDeskTicketIdRouteImport } from './routes/console/support._desk.$ticketId'
 import { Route as PanelBillsCustomerIdInvoiceIdRouteImport } from './routes/panel/bills.$customerId.$invoiceId'
@@ -426,6 +428,18 @@ const ConsoleServersServerIdDiskRoute =
     path: '/servers/$serverId/disk',
     getParentRoute: () => ConsoleRouteRoute,
   } as any)
+const ConsoleServersServerIdPortsRoute =
+  ConsoleServersServerIdPortsRouteImport.update({
+    id: '/servers_/$serverId_/ports',
+    path: '/servers/$serverId/ports',
+    getParentRoute: () => ConsoleRouteRoute,
+  } as any)
+const ConsoleServersServerIdWorkRoute =
+  ConsoleServersServerIdWorkRouteImport.update({
+    id: '/servers_/$serverId_/work',
+    path: '/servers/$serverId/work',
+    getParentRoute: () => ConsoleRouteRoute,
+  } as any)
 const ConsoleSupportDeskIndexRoute = ConsoleSupportDeskIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -526,6 +540,8 @@ export interface FileRoutesByFullPath {
   '/console/moves/from/$serverId': typeof ConsoleMovesFromServerIdRoute
   '/console/sales/products/$productId': typeof ConsoleSalesProductsProductIdRoute
   '/console/servers/$serverId/disk': typeof ConsoleServersServerIdDiskRoute
+  '/console/servers/$serverId/ports': typeof ConsoleServersServerIdPortsRoute
+  '/console/servers/$serverId/work': typeof ConsoleServersServerIdWorkRoute
   '/console/support/$ticketId': typeof ConsoleSupportDeskTicketIdRoute
   '/panel/bills/$customerId/$invoiceId': typeof PanelBillsCustomerIdInvoiceIdRoute
   '/panel/domains/$customerId/$domainId': typeof PanelDomainsCustomerIdDomainIdRoute
@@ -597,6 +613,8 @@ export interface FileRoutesByTo {
   '/console/moves/from/$serverId': typeof ConsoleMovesFromServerIdRoute
   '/console/sales/products/$productId': typeof ConsoleSalesProductsProductIdRoute
   '/console/servers/$serverId/disk': typeof ConsoleServersServerIdDiskRoute
+  '/console/servers/$serverId/ports': typeof ConsoleServersServerIdPortsRoute
+  '/console/servers/$serverId/work': typeof ConsoleServersServerIdWorkRoute
   '/console/support/$ticketId': typeof ConsoleSupportDeskTicketIdRoute
   '/panel/bills/$customerId/$invoiceId': typeof PanelBillsCustomerIdInvoiceIdRoute
   '/panel/domains/$customerId/$domainId': typeof PanelDomainsCustomerIdDomainIdRoute
@@ -672,6 +690,8 @@ export interface FileRoutesById {
   '/console/moves/from/$serverId': typeof ConsoleMovesFromServerIdRoute
   '/console/sales/products/$productId': typeof ConsoleSalesProductsProductIdRoute
   '/console/servers_/$serverId_/disk': typeof ConsoleServersServerIdDiskRoute
+  '/console/servers_/$serverId_/ports': typeof ConsoleServersServerIdPortsRoute
+  '/console/servers_/$serverId_/work': typeof ConsoleServersServerIdWorkRoute
   '/console/support/_desk/$ticketId': typeof ConsoleSupportDeskTicketIdRoute
   '/panel/bills/$customerId/$invoiceId': typeof PanelBillsCustomerIdInvoiceIdRoute
   '/panel/domains/$customerId/$domainId': typeof PanelDomainsCustomerIdDomainIdRoute
@@ -748,6 +768,8 @@ export interface FileRouteTypes {
     | '/console/moves/from/$serverId'
     | '/console/sales/products/$productId'
     | '/console/servers/$serverId/disk'
+    | '/console/servers/$serverId/ports'
+    | '/console/servers/$serverId/work'
     | '/console/support/$ticketId'
     | '/panel/bills/$customerId/$invoiceId'
     | '/panel/domains/$customerId/$domainId'
@@ -819,6 +841,8 @@ export interface FileRouteTypes {
     | '/console/moves/from/$serverId'
     | '/console/sales/products/$productId'
     | '/console/servers/$serverId/disk'
+    | '/console/servers/$serverId/ports'
+    | '/console/servers/$serverId/work'
     | '/console/support/$ticketId'
     | '/panel/bills/$customerId/$invoiceId'
     | '/panel/domains/$customerId/$domainId'
@@ -893,6 +917,8 @@ export interface FileRouteTypes {
     | '/console/moves/from/$serverId'
     | '/console/sales/products/$productId'
     | '/console/servers_/$serverId_/disk'
+    | '/console/servers_/$serverId_/ports'
+    | '/console/servers_/$serverId_/work'
     | '/console/support/_desk/$ticketId'
     | '/panel/bills/$customerId/$invoiceId'
     | '/panel/domains/$customerId/$domainId'
@@ -1387,6 +1413,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleServersServerIdDiskRouteImport
       parentRoute: typeof ConsoleRouteRoute
     }
+    '/console/servers_/$serverId_/ports': {
+      id: '/console/servers_/$serverId_/ports'
+      path: '/servers/$serverId/ports'
+      fullPath: '/console/servers/$serverId/ports'
+      preLoaderRoute: typeof ConsoleServersServerIdPortsRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
+    '/console/servers_/$serverId_/work': {
+      id: '/console/servers_/$serverId_/work'
+      path: '/servers/$serverId/work'
+      fullPath: '/console/servers/$serverId/work'
+      preLoaderRoute: typeof ConsoleServersServerIdWorkRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
     '/console/support/_desk/': {
       id: '/console/support/_desk/'
       path: '/'
@@ -1479,6 +1519,8 @@ interface ConsoleRouteRouteChildren {
   ConsoleMovesFromServerIdRoute: typeof ConsoleMovesFromServerIdRoute
   ConsoleSalesProductsProductIdRoute: typeof ConsoleSalesProductsProductIdRoute
   ConsoleServersServerIdDiskRoute: typeof ConsoleServersServerIdDiskRoute
+  ConsoleServersServerIdPortsRoute: typeof ConsoleServersServerIdPortsRoute
+  ConsoleServersServerIdWorkRoute: typeof ConsoleServersServerIdWorkRoute
 }
 
 const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
@@ -1524,6 +1566,8 @@ const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
   ConsoleMovesFromServerIdRoute: ConsoleMovesFromServerIdRoute,
   ConsoleSalesProductsProductIdRoute: ConsoleSalesProductsProductIdRoute,
   ConsoleServersServerIdDiskRoute: ConsoleServersServerIdDiskRoute,
+  ConsoleServersServerIdPortsRoute: ConsoleServersServerIdPortsRoute,
+  ConsoleServersServerIdWorkRoute: ConsoleServersServerIdWorkRoute,
 }
 
 const ConsoleRouteRouteWithChildren = ConsoleRouteRoute._addFileChildren(

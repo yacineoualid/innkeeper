@@ -76,6 +76,7 @@ import {
   openProduct,
   orderRows,
 } from "../lib/sells.ts";
+import { openServer, rule, serverLinks } from "../lib/servers.ts";
 import { settings } from "../lib/settings.ts";
 import {
   closeShop,
@@ -640,14 +641,16 @@ test("signs out, then signs in with the passkey", async () => {
 });
 
 test("shows the server's edge, with the contact email from setup", async () => {
-  await page.goto("/console/servers");
-  const edge = page.getByRole("region", { name: /^Edge of / }).first();
+  await openServer(page, "What it does");
+  const sites = rule(page, "Websites");
   // The page refreshes every 15 seconds; the agent reports within one.
-  await expect(edge.getByText(settings.edgeState, { exact: true })).toBeVisible({
-    timeout: 90_000,
-  });
+  const says = {
+    Applying: "The edge gets its settings",
+    Failed: "The edge could not take its settings",
+  }[settings.edgeState];
+  await expect(sites.getByText(says ?? /^It answers for/)).toBeVisible({ timeout: 90_000 });
   if (settings.edgeState === "Ready") {
-    await expect(edge.getByText(/Gets certificates/)).toBeVisible();
+    await expect(sites.getByText(/^Certificates (come|renew) by themselves/)).toBeVisible();
   }
 });
 
@@ -2280,17 +2283,17 @@ test("shows what the project and the server do", async () => {
     })
     .toEqual([9, 5, 0]);
 
-  await page.goto("/console/servers");
-  await page.getByRole("list", { name: "Servers" }).getByRole("link").first().click();
-  await expect(page.getByRole("meter", { name: "Memory" })).toBeVisible();
-  await expect(page.getByRole("meter", { name: "Disk /", exact: true })).toBeVisible();
+  await openServer(page, "How it does");
+  await expect(page.getByRole("region", { name: "Memory" })).toContainText(/ of [\d.]+ GiB/);
+  await expect(page.getByRole("region", { name: "Disk", exact: true })).toContainText(/ of /);
   const services = page.getByRole("list", { name: "Services" }).getByRole("listitem");
   await expect(services).toHaveText([
-    /^The edge\s*Running$/,
-    /^Apache\s*Running$/,
-    /^MariaDB\s*Running$/,
-    /^PostgreSQL\s*Running$/,
+    "The edge: runs",
+    "Apache: runs",
+    "MariaDB: runs",
+    "PostgreSQL: runs",
   ]);
+  await expect(page.getByText("All four run")).toBeVisible();
   const busy = Math.max(...(await numbers("Processors", 1)));
   expect(busy).toBeGreaterThan(0);
   expect(busy).toBeLessThanOrEqual(100);
@@ -3705,16 +3708,20 @@ test("has a second name server join, which answers the same", async () => {
   test.setTimeout(12 * 60_000);
   secondServer("ready");
   await page.goto("/console/servers");
-  const roles = page.getByRole("group", { name: "Roles of the new server" });
-  await roles.getByRole("checkbox", { name: /^Web/ }).uncheck();
-  await roles.getByRole("checkbox", { name: /^DNS/ }).check();
+  await page.getByRole("button", { name: "Add a server" }).click();
+  const adds = page.getByRole("dialog", { name: "Add a server" });
+  await adds.getByRole("radio", { name: /^A second name server/ }).check();
   await confirmed(
     page,
-    () => page.getByRole("button", { name: "Create join token" }).click(),
-    page.getByLabel("Join command"),
+    () => adds.getByRole("button", { name: "Show the command" }).click(),
+    adds.getByLabel("Join command", { exact: true }),
   );
-  const command = await page.getByLabel("Join command").inputValue();
+  const command = await adds.getByLabel("Join command", { exact: true }).inputValue();
+  await expect(adds.getByText("It has not called yet")).toBeVisible();
   secondServer("join", command.match(/ikjoin_\S+/)?.[0] ?? "");
+  // The window finds out by itself.
+  await expect(adds.getByText(`${secondName} is there`)).toBeVisible({ timeout: 60_000 });
+  await adds.getByRole("button", { name: "Close" }).first().click();
   secondServer("same", moved.domain);
 
   // It is behind a router, as far as it knows, and the second name is to be its.
@@ -3846,15 +3853,16 @@ test("takes, keeps and sends mail, and no more than it should", async () => {
   });
   // Somebody else can open it as well.
   await visit(await openWebmail(), (tab) => tab.waitForURL(/_task=mail/, { timeout: 30_000 }));
-  await page.goto("/console/servers");
   // The second server, if there is one, has no mail.
-  const servers = page.getByRole("list", { name: "Servers" }).getByRole("link");
-  const firstServer = servers.filter({ hasNotText: secondName }).first();
-  await firstServer.click();
-  const mailCard = card("Mail");
-  await expect(mailCard.getByText("Others bring mail to host1.example.com")).toBeVisible();
+  const firstServer = serverLinks(page).filter({ hasNotText: secondName }).first();
+  await openServer(page, "What it does", firstServer);
+  await expect(
+    rule(page, "Mail").getByText("Others bring mail to host1.example.com"),
+  ).toBeVisible();
   // The agent asks every five minutes how much was learned.
-  await expect(mailCard.getByText(/^It learned from 2 spam and \d+ good messages/)).toBeVisible({
+  await expect(
+    rule(page, "Spam").getByText(/It learned from 2 spam and \d+ good messages/),
+  ).toBeVisible({
     timeout: 6 * 60_000,
   });
 
@@ -3903,11 +3911,11 @@ test("takes, keeps and sends mail, and no more than it should", async () => {
 
   // A list has the server's address as one of a sender of spam, until it is taken off.
   systemCheck("post-listed", account, uid, "on");
-  await page.goto("/console/servers");
-  await firstServer.click();
-  await expect(mailCard.getByText("On the list")).toBeVisible({ timeout: 3 * 60_000 });
+  await openServer(page, "What it does", firstServer);
+  const lists = page.getByRole("list", { name: "Lists of senders of spam" });
+  await expect(lists.getByText("On the list")).toBeVisible({ timeout: 3 * 60_000 });
   systemCheck("post-listed", account, uid, "off");
-  await expect(mailCard.getByText("On the list")).toHaveCount(0, { timeout: 3 * 60_000 });
+  await expect(lists.getByText("On the list")).toHaveCount(0, { timeout: 3 * 60_000 });
   systemCheck("post-settings", account, uid, moved.domain, mail.box);
   systemCheck("post-full", account, uid, moved.domain, mail.small);
 
@@ -4010,11 +4018,9 @@ test("lets programs bring files over FTP, once the server has it", async () => {
   await openProject("Files");
   await otherWays(page);
   await card(byProgram).getByRole("link", { name: "Turn it on" }).click();
-  await card("FTP")
-    .getByRole("switch", { name: /Let projects have FTP accounts/ })
-    .click();
+  await rule(page, "FTP").getByRole("switch", { name: "Let projects have FTP accounts" }).click();
   await stepUpIfAsked();
-  await expect(card("FTP").getByText("host1.example.com", { exact: true })).toBeVisible({
+  await expect(rule(page, "FTP").getByText("host1.example.com", { exact: true })).toBeVisible({
     timeout: 60_000,
   });
   await expectAccessible(page, "FTP on a server");
@@ -4675,11 +4681,19 @@ test("puts a site and a domain back that somebody removed", async () => {
 
 test("removes the second server", async () => {
   test.skip(!settings.secondServer || siteState !== "Ready", "IK_SECOND_SERVER is not set");
+  const second = serverLinks(page).filter({ hasText: secondName });
+  await openServer(page, "What it does", second);
+  await page.getByRole("button", { name: "Take it out…" }).click();
+  const asks = page.getByRole("dialog", { name: `Take out ${secondName}` });
+  await confirmed(
+    page,
+    () => asks.getByRole("button", { name: "Take it out" }).click(),
+    page.getByText("Removed", { exact: true }).first(),
+  );
   await page.goto("/console/servers");
-  await page.getByLabel("Show removed servers").check();
-  const remove = page.getByRole("button", { name: `Remove ${secondName}` });
-  await remove.click();
-  await confirmed(page, () => remove.click(), page.getByText(/Removed \w+ \d+, \d{4}/));
+  await expect(second).toHaveCount(0);
+  await page.getByRole("button", { name: "Show the one that was removed" }).click();
+  await expect(second).toBeVisible();
   secondServer("stop");
 });
 
@@ -6589,12 +6603,11 @@ test("closes the server to the outside, and goes back if nobody keeps it", async
   test.skip(!canCheckSystem, "IK_SYSTEM_CHECK is not set");
   test.setTimeout(15 * 60_000);
   systemCheck("outside-start", account, uid);
-  await page.goto("/console/servers");
-  await page.getByRole("list", { name: "Servers" }).getByRole("link").first().click();
-  const firewall = card("Firewall");
-  const state = (name: string) => firewall.getByText(name, { exact: true }).first();
+  await openServer(page, "Who gets in");
+  const firewall = page.locator("#page");
+  const state = (name: string) => rule(page, "The firewall").getByText(name, { exact: true });
   const turnOn = async () => {
-    await firewall.getByRole("button", { name: "Turn the firewall on" }).click();
+    await firewall.getByRole("button", { name: "Turn the firewall on…" }).click();
     const dialog = page.getByRole("dialog", { name: "Turn the firewall on" });
     await expect(
       dialog.getByRole("checkbox", { name: /^4711, TCP: python3 \(root\)$/ }),
@@ -6602,20 +6615,20 @@ test("closes the server to the outside, and goes back if nobody keeps it", async
     await dialog.getByRole("button", { name: "Turn it on and try" }).click();
     await stepUpIfAsked();
     await firewall.getByRole("button", { name: "Keep these settings" }).click();
-    await expect(state("On")).toBeVisible({ timeout: 60_000 });
+    await expect(state("It is on")).toBeVisible({ timeout: 60_000 });
   };
   // It is on already, unless the machine had programs of its own when
   // Innkeeper came.
   await expect(firewall.getByRole("table")).toBeVisible();
-  await expect(state("Applying")).toHaveCount(0, { timeout: 60_000 });
+  await expect(state("The server gets ready")).toHaveCount(0, { timeout: 60_000 });
   // The system may have a firewall that runs. Innkeeper leaves it alone, and
   // comes on by itself once that is off.
   if ((await firewall.getByText(/^This server has (ufw|firewalld)/).count()) > 0) {
     systemCheck("firewall-other-off", account, uid);
-    const button = firewall.getByRole("button", { name: "Turn the firewall on" });
-    await expect(state("On").or(button)).toBeVisible({ timeout: 180_000 });
+    const button = firewall.getByRole("button", { name: "Turn the firewall on…" });
+    await expect(state("It is on").or(button)).toBeVisible({ timeout: 180_000 });
   }
-  if ((await state("On").count()) === 0) await turnOn();
+  if ((await state("It is on").count()) === 0) await turnOn();
   systemCheck("outside-reach", account, uid, "22,80,443", "4711,8444,3306,5432");
   if (ftp.password) {
     systemCheck("outside-reach", account, uid, "21,990", "");
@@ -6623,13 +6636,14 @@ test("closes the server to the outside, and goes back if nobody keeps it", async
   }
 
   // Opening a port is kept at once.
-  await firewall.getByRole("button", { name: "Open a port" }).click();
-  const form = firewall.getByRole("form", { name: "Open a port" });
+  await firewall.getByRole("button", { name: "Open another port…" }).click();
+  const form = page.getByRole("dialog", { name: "Open a port" });
   await form.getByLabel("Port", { exact: true }).fill("4711");
   await form.getByLabel("What for").fill("The check");
   await form.getByRole("button", { name: "Open it" }).click();
   await stepUpIfAsked();
-  await expect(firewall.getByRole("row", { name: /^4711, TCP The check Everyone/ })).toBeVisible();
+  const opened = firewall.getByRole("row", { name: /^The check Opened here 4711, TCP Everyone/ });
+  await expect(opened).toBeVisible();
   await expect(firewall.getByRole("timer")).toHaveCount(0);
   systemCheck("outside-wait", account, uid, "open", "4711", "60");
 
@@ -6641,7 +6655,7 @@ test("closes the server to the outside, and goes back if nobody keeps it", async
     await expect(firewall.getByRole("timer")).toBeVisible({ timeout: 30_000 });
     systemCheck("outside-wait", account, uid, "closed", "4711", "5");
   };
-  await expect(state("On")).toBeVisible({ timeout: 60_000 });
+  await expect(state("It is on")).toBeVisible({ timeout: 60_000 });
   await close();
   systemCheck("firewall-agent", account, uid, "stop");
   systemCheck("outside-wait", account, uid, "open", "4711", "130");
@@ -6650,8 +6664,8 @@ test("closes the server to the outside, and goes back if nobody keeps it", async
   await expect(async () => close()).toPass({ timeout: 90_000 });
   await firewall.getByRole("button", { name: "Keep these settings" }).click();
   await expect(firewall.getByRole("timer")).toHaveCount(0, { timeout: 30_000 });
-  await expect(firewall.getByRole("row", { name: /^4711/ })).toHaveCount(0);
-  await expect(state("On")).toBeVisible({ timeout: 60_000 });
+  await expect(opened).toHaveCount(0);
+  await expect(state("It is on")).toBeVisible({ timeout: 60_000 });
   systemCheck("outside-reach", account, uid, "22,80,443", "4711");
 
   // The rules come back if something takes them away, but not if somebody
@@ -6661,7 +6675,7 @@ test("closes the server to the outside, and goes back if nobody keeps it", async
   systemCheck("outside-wait", account, uid, "closed", "4711", "60");
   systemCheck("firewall-off", account, uid);
   systemCheck("outside-reach", account, uid, "4711", "");
-  await expect(firewall.getByText(/turned the firewall off on the server itself/)).toBeVisible({
+  await expect(firewall.getByText(/turned it off on the server itself/)).toBeVisible({
     timeout: 120_000,
   });
   await turnOn();
@@ -6724,13 +6738,10 @@ test("bans who fails to sign in, and nobody who did nothing", async () => {
     systemCheck("guard-unban", account, uid, stranger);
     banned(stranger, "no", "60");
     // Nobody needs FTP any more: its ports close, and nothing of it runs on.
-    await page.goto("/console/servers");
-    await page.getByRole("list", { name: "Servers" }).getByRole("link").first().click();
-    await card("FTP")
-      .getByRole("switch", { name: /Let projects have FTP accounts/ })
-      .click();
+    await openServer(page, "What it does");
+    await rule(page, "FTP").getByRole("switch", { name: "Let projects have FTP accounts" }).click();
     await stepUpIfAsked();
-    await expect(card("FTP").getByText(/nobody can use them while it is off/)).toBeVisible({
+    await expect(rule(page, "FTP").getByText(/nobody can use them while it is off/)).toBeVisible({
       timeout: 30_000,
     });
     systemCheck("ftp-off", account, uid);

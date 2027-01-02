@@ -84,7 +84,7 @@ It also shows what the project sent since the month began, to the visitors of it
 
 **Hosting accounts** marks the projects that reached a limit in the last day, and sorts them first if you like.
 
-**A server's page** adds up what its projects may have, beside what the server has: **Promised to projects**. More than there is works as long as few use all they have, as with every host. For memory, it leaves out what [the server keeps for itself](hosting-accounts.md#memory-that-is-kept-for-the-server).
+**A server's page** adds up what its projects may have, beside what the server has: **Promised to … projects**. More than there is works as long as few use all they have, as with every host. For memory, it leaves out what [the server keeps for itself](hosting-accounts.md#memory-that-is-kept-for-the-server).
 
 ## Change a plan
 
