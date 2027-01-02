@@ -6570,6 +6570,7 @@ test("tells when a site is down and when a disk fills up, and calls a watchdog",
 
   // It is what needs somebody first. They can put it away, for an hour at most.
   const title = `${phpSite.domain} does not work`;
+  await page.goto("/console");
   await page.getByRole("region", { name: "Needs you" }).getByText(title).waitFor();
   await page.goto("/console/needs");
   const look = page
